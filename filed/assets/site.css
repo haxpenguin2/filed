@@ -278,6 +278,17 @@ body.chat-page { height: 100%; min-height: 0; margin: 0; padding: 0; overflow: h
 .chat-online-user { display:flex; align-items:center; gap:7px; width:100%; text-align:left; border:0; background:transparent; color:#ddd; padding:6px 5px; cursor:pointer; }
 .chat-online-user:hover { background:#222; }
 .chat-online-dot { width:7px; height:7px; border-radius:0; background:#73c58a; display:inline-block; flex:0 0 7px; }
+.chat-upload-search { border:1px solid #444; background:#181818; padding:8px; box-sizing:border-box; }
+.chat-upload-search-controls { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0; }
+.chat-upload-search-controls input[type=search] { flex:1 1 120px; min-width:0; padding:5px; background:#080808; color:#ddd; border:1px solid #555; }
+.chat-upload-search-controls select { padding:5px; background:#080808; color:#ddd; border:1px solid #555; max-width:140px; }
+.chat-upload-search-status { color:#999; font-size:12px; margin:4px 0; min-height:14px; }
+.chat-upload-search-results { display:flex; flex-direction:column; gap:4px; max-height:40vh; overflow-y:auto; }
+.chat-upload-search-result { border-bottom:1px solid #292929; padding:5px 2px; display:flex; flex-direction:column; gap:2px; }
+.chat-upload-search-result-name { color:#8db8ff; word-break:break-all; }
+.chat-upload-search-result-meta { color:#888; font-size:11px; }
+.chat-upload-search-result-note { color:#aaa; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.chat-upload-search #chat-upload-search-more { margin-top:6px; }
 .chat-notification-toggle { background:#222; color:#ddd; border:1px solid #444; padding:5px 8px; cursor:pointer; }
 #chat-notification-count { display:inline-block; background:#bd4e5b; color:white; border-radius:0; padding:1px 5px; font-size:10px; margin-left:3px; }
 .chat-header { position:relative; }

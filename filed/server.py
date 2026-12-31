@@ -21216,6 +21216,108 @@ def chat_server_files_payload(query="", user_id=None):
     return found
 
 
+def chat_upload_type_for_mime(mime):
+    """Classify a chat upload as image, video or document from its stored MIME type."""
+    mime = str(mime or "")
+    if mime.startswith("image/"):
+        return "image"
+    if mime.startswith("video/"):
+        return "video"
+    return "doc"
+
+
+def chat_upload_search_payload(query_text="", uploader="", type_filter="all",
+                               offset=0, viewer_uid=None, limit=40):
+    """Search chat-uploaded files by original filename and by the text of the
+    messages that carry them, newest first.
+
+    Chat uploads keep their original names in chat_files and every upload is
+    referenced by at least one chat message (chat_messages.file_id or
+    chat_message_attachments), so filename plus message body gives a
+    deterministic index with no vision model required.
+    """
+    limit = max(1, min(int(limit or 40), 100))
+    offset = max(0, int(offset or 0))
+    needle = " ".join(str(query_text or "").split())[:120]
+    uploader = str(uploader or "").strip()[:80]
+    type_filter = str(type_filter or "all").strip().casefold()
+    if type_filter not in ("all", "image", "video", "doc"):
+        type_filter = "all"
+    clauses, params = [], []
+    if needle:
+        like = "%" + needle.casefold() + "%"
+        clauses.append(
+            "(lower(f.original_name) LIKE ? OR EXISTS("
+            "SELECT 1 FROM chat_messages m LEFT JOIN chat_message_attachments a "
+            "ON a.message_id=m.message_id AND a.file_id=f.file_id "
+            "WHERE (m.file_id=f.file_id OR a.file_id=f.file_id) "
+            "AND lower(m.body) LIKE ?))")
+        params.extend([like, like])
+    if uploader:
+        clauses.append("f.uploader=?")
+        params.append(uploader)
+    if type_filter != "all":
+        prefix = {"image": "image/", "video": "video/"}.get(type_filter)
+        if prefix:
+            clauses.append("f.mime_type LIKE ?")
+            params.append(prefix + "%")
+        else:
+            clauses.append("(f.mime_type NOT LIKE 'image/%' AND f.mime_type NOT LIKE 'video/%')")
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    with chat_db() as db:
+        total = db.execute("SELECT COUNT(*) FROM chat_files f" + where, params).fetchone()[0]
+        rows = db.execute(
+            "SELECT f.file_id,f.original_name,f.mime_type,f.size,f.uploader,f.created_at,"
+            "f.chat_path,f.source_path FROM chat_files f" + where +
+            " ORDER BY f.created_at DESC,f.file_id DESC LIMIT ? OFFSET ?",
+            params + [limit, offset]).fetchall()
+        anchors = {}
+        ids = [row["file_id"] for row in rows]
+        if ids:
+            placeholders = ",".join("?" for _ in ids)
+            anchor_rows = db.execute(
+                "SELECT m.message_id,m.file_id,m.sender_name,m.body,m.created_at "
+                "FROM chat_messages m WHERE m.file_id IN (" + placeholders + ") "
+                "UNION ALL "
+                "SELECT m.message_id,a.file_id,m.sender_name,m.body,m.created_at "
+                "FROM chat_message_attachments a JOIN chat_messages m "
+                "ON m.message_id=a.message_id WHERE a.file_id IN (" + placeholders + ")",
+                ids + ids).fetchall()
+            for anchor in anchor_rows:
+                anchor = dict(anchor)
+                current = anchors.get(anchor["file_id"])
+                if current is None or anchor["message_id"] > current["message_id"]:
+                    anchors[anchor["file_id"]] = anchor
+        uploaders = [row[0] for row in db.execute(
+            "SELECT DISTINCT uploader FROM chat_files ORDER BY uploader LIMIT 100").fetchall()]
+    results = []
+    for row in rows:
+        if viewer_uid is not None and not can_access_chat_attachment(
+                row["file_id"], viewer_uid, row):
+            continue
+        anchor = anchors.get(row["file_id"]) or {}
+        message_id = anchor.get("message_id")
+        body = str(anchor.get("body") or "")
+        if needle and body.casefold().find(needle.casefold()) < 0:
+            # The file matched by filename; prefer showing a message that also
+            # mentions the query when one carries the upload.
+            body = ""
+        results.append({
+            "id": row["file_id"],
+            "name": row["original_name"],
+            "type": chat_upload_type_for_mime(row["mime_type"]),
+            "mime": row["mime_type"],
+            "size": row["size"],
+            "uploader": row["uploader"],
+            "created": row["created_at"],
+            "message_id": message_id,
+            "message_sender": anchor.get("sender_name") or "",
+            "message_body": body[:160],
+        })
+    return {"total": total, "results": results, "uploaders": uploaders,
+            "limit": limit, "offset": offset}
+
+
 def chat_join_page(handler, message="", next_to="/chat", notice=""):
     error = '<p class="error">%s</p>' % html.escape(message) if message else ""
     if notice:
@@ -21290,12 +21392,27 @@ def chat_document_panel_html(handler_session, token, relative_path, back_url):
   <button type="button" id="chat-emoji-toggle" class="quiet-button">Emoji</button>
   <button type="button" id="chat-meme-toggle" class="quiet-button" title="Open Meme creator" aria-controls="chat-meme-picker" aria-expanded="false">Meme</button>
   <button type="button" id="chat-online-toggle" class="quiet-button">Online</button>
+  <button type="button" id="chat-search-toggle" class="quiet-button" title="Search files uploaded in chat" aria-controls="chat-upload-search" aria-expanded="false">Search files</button>
   <button type="button" id="chat-notifications-enable" class="quiet-button">Desktop alerts</button>
   <button type="button" id="chat-message-sound-toggle" class="quiet-button" aria-pressed="true">Message sound: on</button>
   <button type="button" id="chat-send" class="quiet-button">Send</button>
   <button type="submit" form="chat-logout-form" id="chat-logout" class="quiet-button">Log out</button>
  </div>
  <div id="chat-online" class="chat-online" style="display:none"><div id="chat-online-list" class="chat-online-list"></div></div>
+ <div id="chat-upload-search" class="chat-upload-search" style="display:none">
+  <div class="chat-emoji-picker-head"><strong>Search uploaded files</strong><button type="button" id="chat-upload-search-close">Close</button></div>
+  <div class="chat-upload-search-controls">
+   <input type="search" id="chat-upload-search-query" placeholder="Filename or message text" aria-label="Search uploaded files">
+   <select id="chat-upload-search-uploader" aria-label="Filter by uploader"><option value="">All uploaders</option></select>
+   <select id="chat-upload-search-type" aria-label="Filter by file type">
+    <option value="all">All types</option><option value="image">Images</option><option value="video">Videos</option><option value="doc">Documents</option>
+   </select>
+   <button type="button" id="chat-upload-search-go" class="quiet-button">Search</button>
+  </div>
+  <div id="chat-upload-search-status" class="chat-upload-search-status"></div>
+  <div id="chat-upload-search-results" class="chat-upload-search-results"></div>
+  <button type="button" id="chat-upload-search-more" class="quiet-button" style="display:none">Show more</button>
+ </div>
  <div id="chat-emoji-picker" style="display:none">
   <div class="chat-emoji-picker-head"><strong id="chat-emoji-mode-label">Emoji</strong><button type="button" id="chat-emoji-close">Close</button></div>
   <input type="text" id="chat-emoji-search" placeholder="Search emoji">
@@ -21610,6 +21727,20 @@ def chat_handle_get(handler, parsed):
             handler.send_bytes(b"Not found", "text/plain; charset=utf-8", status=404)
             return
         chat_superuser_shiny_page(handler, session, session_token_value)
+        return
+    if parsed.path == "/chat/upload-search":
+        if not chat_rate_allowed("upload-search:" + str(session["uid"]), 30, 60):
+            chat_json(handler, {"ok": False, "error": "Too many searches. Try again shortly."}, 429)
+            return
+        try:
+            chat_json(handler, {"ok": True, **chat_upload_search_payload(
+                query_text=query.get("q", [""])[0],
+                uploader=query.get("uploader", [""])[0],
+                type_filter=query.get("type", ["all"])[0],
+                offset=query.get("offset", ["0"])[0],
+                viewer_uid=session["uid"])})
+        except (ValueError, OSError, sqlite3.Error, TypeError) as exc:
+            chat_json(handler, {"ok": False, "error": str(exc)}, 400)
         return
     if parsed.path == "/chat/path-link":
         # Resolve only paths that exist and that the signed-in user may access.

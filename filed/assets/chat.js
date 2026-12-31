@@ -379,7 +379,7 @@
         if (songKeyIs(event, "Escape", 27)) closeListeningSong();
     });
     // Utility panels share one anchored surface so they never stack into clipped mini-windows.
-    var chatUtilityPanelIds = ["chat-emoji-picker", "chat-server-picker", "chat-sound-picker", "chat-meme-picker", "chat-online"];
+    var chatUtilityPanelIds = ["chat-emoji-picker", "chat-server-picker", "chat-sound-picker", "chat-meme-picker", "chat-online", "chat-upload-search"];
     function syncChatUtilityDock() {
         var area = app.querySelector ? app.querySelector(".chat-action-area") : null;
         if (!area) return;
@@ -389,7 +389,8 @@
             "chat-server-picker": "chat-server-file-open",
             "chat-sound-picker": "chat-sound-toggle",
             "chat-meme-picker": "chat-meme-toggle",
-            "chat-online": "chat-online-toggle"
+            "chat-online": "chat-online-toggle",
+            "chat-upload-search": "chat-search-toggle"
         };
         for (i = 0; i < chatUtilityPanelIds.length; i++) {
             panel = byId(chatUtilityPanelIds[i]);
@@ -485,7 +486,7 @@
     }
     function clickedOnUtilityTrigger(target) {
         var ids = ["chat-server-file-open", "chat-sound-toggle", "chat-emoji-toggle", "chat-meme-toggle",
-                   "chat-online-toggle"];
+                   "chat-online-toggle", "chat-search-toggle"];
         var i, trigger;
         for (i = 0; i < ids.length; i++) {
             trigger = byId(ids[i]);
@@ -2546,6 +2547,111 @@
     byId("chat-send").onclick = sendMessage;
     byId("chat-attach-button").onclick = function () { byId("chat-file-input").click(); };
     byId("chat-online-toggle").onclick = function () { toggleChatUtilityPanel("chat-online"); };
+    var uploadSearchState = { offset: 0, total: 0, loaded: false };
+    function uploadSearchSize(bytes) {
+        bytes = Number(bytes) || 0;
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KiB";
+        return (bytes / 1048576).toFixed(1) + " MiB";
+    }
+    function uploadSearchResultNode(item) {
+        var row = elem("div", "chat-upload-search-result");
+        var kindLabel = item.type === "image" ? "image" : (item.type === "video" ? "video" : "doc");
+        var meta = elem("span", "chat-upload-search-result-meta",
+            kindLabel + " · " + uploadSearchSize(item.size) + " · " + (item.uploader || "?"));
+        var name = elem("a", "chat-upload-search-result-name", item.name || "(unnamed)");
+        name.href = "/chat?msg=" + encodeURIComponent(item.message_id || "");
+        name.target = "_blank";
+        name.rel = "noopener";
+        row.appendChild(name);
+        row.appendChild(meta);
+        if (item.message_sender || item.message_body) {
+            var note = elem("div", "chat-upload-search-result-note",
+                (item.message_sender ? item.message_sender + ": " : "") + (item.message_body || ""));
+            row.appendChild(note);
+        }
+        return row;
+    }
+    function renderUploadSearchResults(data, append) {
+        var results = byId("chat-upload-search-results");
+        var status = byId("chat-upload-search-status");
+        var more = byId("chat-upload-search-more");
+        if (!results || !status) return;
+        uploadSearchState.total = data.total || 0;
+        uploadSearchState.offset = data.offset || 0;
+        uploadSearchState.loaded = true;
+        var list = data.results || [];
+        if (!append) results.innerHTML = "";
+        var i;
+        for (i = 0; i < list.length; i++) results.appendChild(uploadSearchResultNode(list[i]));
+        status.textContent = list.length ? "" : "No uploaded files matched.";
+        if (more) {
+            var shown = uploadSearchState.offset + list.length;
+            more.style.display = shown < uploadSearchState.total ? "block" : "none";
+            more.textContent = "Show more (" + uploadSearchState.total + " total)";
+        }
+    }
+    function runUploadSearch(resetOffset) {
+        var query = byId("chat-upload-search-query");
+        var uploader = byId("chat-upload-search-uploader");
+        var type = byId("chat-upload-search-type");
+        var status = byId("chat-upload-search-status");
+        var offset = resetOffset ? 0 : uploadSearchState.offset;
+        if (status) status.textContent = "Searching…";
+        xhr("GET", "/chat/upload-search?" + encode({
+            q: query && query.value ? query.value : "",
+            uploader: uploader && uploader.value ? uploader.value : "",
+            type: type && type.value ? type.value : "all",
+            offset: offset}), function (code, data) {
+            if (code >= 200 && code < 300 && data && data.ok) {
+                renderUploadSearchResults(data, !resetOffset);
+                fillUploadSearchUploaders(data.uploaders || []);
+            } else {
+                if (status) status.textContent = (data && data.error) || "Search failed.";
+            }
+        });
+    }
+    function fillUploadSearchUploaders(uploaders) {
+        var select = byId("chat-upload-search-uploader");
+        if (!select || !uploaders.length) return;
+        var current = select.value;
+        select.innerHTML = "";
+        select.appendChild(elem("option", "", "All uploaders"));
+        select.options[0].value = "";
+        var i;
+        for (i = 0; i < uploaders.length; i++) {
+            var option = elem("option", "", uploaders[i]);
+            option.value = uploaders[i];
+            select.appendChild(option);
+        }
+        select.value = current;
+    }
+    function openUploadSearch() {
+        var panel = byId("chat-upload-search");
+        if (!panel) return;
+        if (panel.style.display !== "block") toggleChatUtilityPanel("chat-upload-search");
+        if (!uploadSearchState.loaded) runUploadSearch(true);
+    }
+    var searchToggleButton = byId("chat-search-toggle");
+    if (searchToggleButton) searchToggleButton.onclick = function () {
+        var panel = byId("chat-upload-search");
+        if (panel && panel.style.display === "block") toggleChatUtilityPanel("chat-upload-search");
+        else openUploadSearch();
+    };
+    var searchGoButton = byId("chat-upload-search-go");
+    if (searchGoButton) searchGoButton.onclick = function () { runUploadSearch(true); };
+    var searchQueryInput = byId("chat-upload-search-query");
+    if (searchQueryInput) searchQueryInput.onkeydown = function (event) {
+        if (event.key === "Enter") { event.preventDefault(); runUploadSearch(true); }
+    };
+    var searchUploaderSelect = byId("chat-upload-search-uploader");
+    if (searchUploaderSelect) searchUploaderSelect.onchange = function () { runUploadSearch(true); };
+    var searchTypeSelect = byId("chat-upload-search-type");
+    if (searchTypeSelect) searchTypeSelect.onchange = function () { runUploadSearch(true); };
+    var searchMoreButton = byId("chat-upload-search-more");
+    if (searchMoreButton) searchMoreButton.onclick = function () { runUploadSearch(false); };
+    var searchCloseButton = byId("chat-upload-search-close");
+    if (searchCloseButton) searchCloseButton.onclick = function () { toggleChatUtilityPanel("chat-upload-search"); };
     byId("chat-compose").oninput = function () { updateMentionSuggestions(); updateChatTyping(); };
     byId("chat-compose").onkeyup = updateMentionSuggestions;
     byId("chat-compose").onblur = function () {
