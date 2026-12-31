@@ -17,6 +17,10 @@ LIBEXEC=/usr/local/libexec/filed-deploy.sh
 log()   { echo "[$(date -Is)] $*"; }
 alert() { log "$*"; printf 'FILED AUTO-UPDATE: %s\n' "$*" | wall 2>/dev/null || true; }
 
+# The service runs as root but the checkout is owned by "server"; run all git
+# as that user so we never fight git's dubious-ownership check.
+GIT="sudo -u server git"
+
 healthy() {
     local i
     for i in 1 2 3 4 5 6; do
@@ -28,10 +32,10 @@ healthy() {
 
 cd "$REPO" || { alert "cannot cd into $REPO"; exit 1; }
 
-git fetch --quiet origin || { alert "git fetch failed (network?)"; exit 1; }
+$GIT fetch --quiet origin || { alert "git fetch failed (network?)"; exit 1; }
 
-old=$(git rev-parse HEAD) || exit 1
-new=$(git rev-parse origin/main) || exit 1
+old=$($GIT rev-parse HEAD) || exit 1
+new=$($GIT rev-parse origin/main) || exit 1
 if [ "$old" = "$new" ]; then
     exit 0
 fi
@@ -45,7 +49,7 @@ if [ -f tools/deploy/filed-deploy.sh ] \
         && log "refreshed $LIBEXEC from the repo"
 fi
 
-if ! git pull --ff-only --quiet origin main; then
+if ! $GIT pull --ff-only --quiet origin main; then
     alert "git pull failed in $REPO — manual fix needed (local changes?)"
     exit 1
 fi
@@ -53,16 +57,16 @@ fi
 systemctl restart "$SERVICE" || { alert "systemctl restart $SERVICE failed"; exit 1; }
 
 if healthy; then
-    log "OK: $SERVICE healthy at $(git rev-parse --short HEAD)"
+    log "OK: $SERVICE healthy at $($GIT rev-parse --short HEAD)"
     exit 0
 fi
 
-alert "health check FAILED after update to $(git rev-parse --short HEAD); reverting to ${old:0:8}"
-git reset --hard --quiet "$old"
+alert "health check FAILED after update to $($GIT rev-parse --short HEAD); reverting to ${old:0:8}"
+$GIT reset --hard --quiet "$old"
 systemctl restart "$SERVICE"
 if healthy; then
     alert "reverted to ${old:0:8} and healthy — investigate the failed commit before pushing it again"
     exit 1
 fi
-alert "STILL BROKEN after revert — Filed is DOWN at $REPO ($(git rev-parse --short HEAD)). INTERVENE NOW."
+alert "STILL BROKEN after revert — Filed is DOWN at $REPO ($($GIT rev-parse --short HEAD)). INTERVENE NOW."
 exit 1
