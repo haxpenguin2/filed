@@ -2602,7 +2602,7 @@
             q: query && query.value ? query.value : "",
             uploader: uploader && uploader.value ? uploader.value : "",
             type: type && type.value ? type.value : "all",
-            offset: offset}), function (code, data) {
+            offset: offset}), null, function (code, data) {
             if (code >= 200 && code < 300 && data && data.ok) {
                 renderUploadSearchResults(data, !resetOffset);
                 fillUploadSearchUploaders(data.uploaders || []);
