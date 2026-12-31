@@ -1,0 +1,6 @@
+[Unit]
+Description=Filed: poll GitHub and auto-update prod when origin/main moves
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/filed-deploy.sh

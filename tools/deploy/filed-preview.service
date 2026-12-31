@@ -1,0 +1,44 @@
+[Unit]
+Description=Filed preview instance (tests origin/preview against real data)
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/nas/public
+
+[Service]
+Type=simple
+User=server
+WorkingDirectory=/home/server/filed-preview
+Environment=PYTHONUNBUFFERED=1
+Environment=FILED_HOST=127.0.0.1
+Environment=FILED_PORT=8081
+Environment=FILED_ROOT=/mnt/nas/public
+Environment=FILED_CONFIG=/home/server/.config/nasdrive/credentials.json
+Environment=FILED_ADMIN_CONFIG=/home/server/.config/nasdrive/admin.json
+Environment=FILED_REQUIRE_ENCRYPTED_STORAGE=warn
+Environment=FILED_SUPERUSERS=alice
+# Same master key as prod so secrets decrypt identically.
+LoadCredential=filed-master-key:/etc/filed/master.key
+ExecStart=/usr/bin/python3 -m filed
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
