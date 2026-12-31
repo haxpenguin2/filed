@@ -1,0 +1,8 @@
+TerminalFormer 2 - https://github.com/haxpenguin2/TerminalFormer2
+
+The source repository does not contain a LICENSE file yet, so no license is stated there. This browser port (tf2.js, index.html)
+and the level data (levels.js, generated from the repository's campaignlevels) are included in Filed by the game's author for use
+on her own server.
+
+If you publish the game as free/open-source software, add a license file (for example MIT or GPL-3.0) to the repository and
+replace this notice with it.

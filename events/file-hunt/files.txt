@@ -1,0 +1,6 @@
+# One filename per line. Matching ignores case and folders.
+#   photo.png               any file named photo.png, anywhere
+#   Movies/trailer.mp4      only a trailer.mp4 inside a folder named Movies
+#   hidden-gem.mp3 | 3      worth 3 points instead of 1
+# Blank lines and # comments are ignored. Edit this any time; each run uses the
+# list as it was when that player pressed Start.

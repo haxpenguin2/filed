@@ -1,0 +1,22 @@
+{
+  "title": "Invaders",
+  "description": "Shoot the descending alien formation before it reaches the ground.",
+  "entry": "invaders.html",
+  "author": "Susam Pal",
+  "license": "MIT",
+  "source": "https://github.com/susam/invaders",
+  "tags": [
+    "arcade",
+    "classic"
+  ],
+  "controls": "Left and right arrows, space to fire",
+  "order": 70,
+  "height": 720,
+  "enabled": true,
+  "score": {
+    "order": "high",
+    "label": "Score",
+    "read": "player.score",
+    "over": "state===ENDED"
+  }
+}

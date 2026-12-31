@@ -1,0 +1,255 @@
+2026-12-02 20:41:47 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-02 20:41:47 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-02 20:41:47 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-02 20:41:47 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-02 20:41:47 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-02 20:41:47 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-02 20:41:47 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-02 20:41:47 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-02 20:42:09 +0000 | user:42 | DELETE_FILE | notes.txt
+2026-12-02 20:42:09 +0000 | user:42 | DELETE_FOLDER | Documents
+2026-12-02 20:42:09 +0000 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-02 20:51:23 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-02 20:51:23 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-02 20:51:23 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-02 20:51:23 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-02 20:51:23 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-02 20:51:23 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-02 20:51:23 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-02 20:51:23 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-02 20:51:46 +0000 | user:42 | DELETE_FILE | notes.txt
+2026-12-02 20:51:46 +0000 | user:42 | DELETE_FOLDER | Documents
+2026-12-02 20:51:46 +0000 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-03 14:53:11 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-03 14:53:11 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-03 14:53:11 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-03 14:53:11 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-03 14:53:11 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-03 14:53:11 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-03 14:53:11 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-03 14:53:11 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-03 14:53:35 +0000 | user:42 | DELETE_FILE | notes.txt
+2026-12-03 14:53:35 +0000 | user:42 | DELETE_FOLDER | Documents
+2026-12-03 14:53:35 +0000 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-03 23:03:36 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-03 23:03:36 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-03 23:03:36 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-03 23:03:36 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-03 23:03:36 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-03 23:03:36 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-03 23:03:36 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-03 23:03:36 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-03 23:03:58 +0000 | user:42 | DELETE_FILE | notes.txt
+2026-12-03 23:03:58 +0000 | user:42 | DELETE_FOLDER | Documents
+2026-12-03 23:03:58 +0000 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-03 23:08:48 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-03 23:08:48 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-03 23:08:48 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-03 23:08:48 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-03 23:08:48 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-03 23:08:48 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-03 23:08:48 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-03 23:08:48 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-03 23:09:13 +0000 | user:42 | DELETE_FILE | notes.txt
+2026-12-03 23:09:13 +0000 | user:42 | DELETE_FOLDER | Documents
+2026-12-03 23:09:13 +0000 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-03 23:11:54 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-03 23:11:54 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-03 23:11:54 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-03 23:11:54 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-03 23:11:54 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-03 23:11:54 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-03 23:11:54 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-03 23:11:54 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-03 23:12:19 +0000 | user:42 | DELETE_FILE | notes.txt
+2026-12-03 23:12:19 +0000 | user:42 | DELETE_FOLDER | Documents
+2026-12-03 23:12:19 +0000 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-04 18:07:14 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-04 18:07:14 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-04 18:07:14 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-04 18:07:14 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-04 18:07:14 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-04 18:07:14 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-04 18:07:14 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-04 18:07:14 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-04 18:07:38 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-04 18:07:38 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-04 18:07:38 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-04 18:07:59 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-04 18:07:59 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-04 18:07:59 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-04 18:07:59 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-04 18:07:59 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-04 18:07:59 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-04 18:07:59 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-04 18:07:59 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-04 18:08:23 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-04 18:08:23 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-04 18:08:23 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-06 07:55:49 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-06 07:55:49 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-06 07:55:49 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-06 07:55:49 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-06 07:55:49 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-06 07:55:49 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-06 07:55:49 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-06 07:55:49 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-06 07:56:17 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-06 07:56:17 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-06 07:56:17 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-06 08:38:23 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-06 08:38:23 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-06 08:38:23 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-06 08:38:23 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-06 08:38:23 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-06 08:38:23 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-06 08:38:23 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-06 08:38:23 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-06 08:38:49 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-06 08:38:49 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-06 08:38:49 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-06 22:49:27 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-06 22:49:27 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-06 22:49:27 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-06 22:49:27 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-06 22:49:27 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-06 22:49:27 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-06 22:49:27 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-06 22:49:27 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-08 16:46:17 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-08 16:46:17 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-08 16:46:17 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-08 16:46:17 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-08 16:46:17 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-08 16:46:17 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-08 16:46:17 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-08 16:46:17 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-09 19:28:50 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:28:50 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:28:56 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-09 19:28:56 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-09 19:28:56 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-09 19:28:56 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-09 19:28:56 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-09 19:28:56 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-09 19:28:56 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-09 19:28:56 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-09 19:31:22 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:31:22 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:31:42 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-09 19:31:42 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-09 19:31:42 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-09 19:32:01 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-09 19:32:01 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-09 19:32:01 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-09 19:32:01 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-09 19:32:01 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-09 19:32:01 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-09 19:32:01 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-09 19:32:01 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-09 19:34:28 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:34:28 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:34:48 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-09 19:34:48 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-09 19:34:48 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-09 19:35:11 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:35:11 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:35:49 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-09 19:35:49 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-09 19:35:49 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-09 19:35:49 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-09 19:35:49 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-09 19:35:49 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-09 19:35:49 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-09 19:35:49 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-09 19:38:15 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:38:15 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:38:35 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-09 19:38:35 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-09 19:38:35 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-09 19:40:52 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:40:52 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:40:55 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:40:55 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:42:29 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:42:29 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:43:53 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:43:53 -0700 | alice | SHINY_OFF | carol
+2026-12-09 19:47:40 -0700 | alice | SHINY_ON | carol
+2026-12-09 19:47:40 -0700 | alice | SHINY_OFF | carol
+2026-12-10 08:39:30 -0700 | alice | SHINY_ON | carol
+2026-12-10 08:39:30 -0700 | alice | SHINY_OFF | carol
+2026-12-10 17:44:43 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-10 17:44:43 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-10 17:44:43 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-10 17:44:43 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-10 17:44:43 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-10 17:44:43 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-10 17:44:43 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-10 17:44:43 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-10 17:52:56 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-10 17:52:56 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-10 17:52:56 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-10 17:52:56 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-10 17:52:56 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-10 17:52:56 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-10 17:52:56 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-10 17:52:56 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-10 17:58:46 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-10 17:58:46 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-10 17:58:46 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-10 17:58:46 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-10 17:58:46 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-10 17:58:46 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-10 17:58:46 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-10 17:58:46 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-11 10:24:24 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-11 10:24:24 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-11 10:24:24 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-11 10:24:24 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-11 10:24:24 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-11 10:24:24 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-11 10:24:24 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-11 10:24:24 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-12 22:38:42 +0000 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-12 22:38:42 +0000 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-12 22:38:42 +0000 | admin | UPLOAD_FILE | upload.bin
+2026-12-12 22:38:42 +0000 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-12 22:38:42 +0000 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-12 22:38:42 +0000 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-12 22:38:42 +0000 | user:42 | DELETE_FOLDER | my-folder
+2026-12-12 22:38:42 +0000 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-30 22:30:21 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-30 22:30:21 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-30 22:30:21 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-30 22:30:21 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-30 22:30:21 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-30 22:30:21 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-30 22:30:21 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-30 22:30:21 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-30 22:32:18 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-30 22:32:18 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-30 22:32:18 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-30 22:32:18 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-30 22:32:18 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-30 22:32:18 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-30 22:32:18 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-30 22:32:18 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-30 22:35:08 -0700 | alice | SHINY_ON | carol
+2026-12-30 22:35:08 -0700 | alice | SHINY_OFF | carol
+2026-12-30 22:35:50 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-30 22:35:50 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-30 22:35:50 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder
+2026-12-30 22:36:46 -0700 | user:42 | DELETE_FOLDER | my-folder
+2026-12-30 22:36:46 -0700 | user:42 | DELETE_FILE | my-folder/inside.txt | removed with parent folder
+2026-12-30 22:36:46 -0700 | admin | CREATE_FOLDER | Admin Stuff
+2026-12-30 22:36:46 -0700 | admin | CREATE_TEXT_FILE | hello.txt
+2026-12-30 22:36:46 -0700 | admin | UPLOAD_FILE | upload.bin
+2026-12-30 22:36:46 -0700 | admin | CREATE_FOLDER | Music | created by folder upload
+2026-12-30 22:36:46 -0700 | admin | CREATE_FOLDER | Music/Albums | created by folder upload
+2026-12-30 22:36:46 -0700 | admin | UPLOAD_FILE | Music/Albums/track.txt
+2026-12-30 22:39:36 -0700 | alice | SHINY_ON | carol
+2026-12-30 22:39:36 -0700 | alice | SHINY_OFF | carol
+2026-12-30 22:40:20 -0700 | user:42 | DELETE_FILE | notes.txt
+2026-12-30 22:40:20 -0700 | user:42 | DELETE_FOLDER | Documents
+2026-12-30 22:40:20 -0700 | user:42 | DELETE_FILE | Documents/keep.txt | removed with parent folder

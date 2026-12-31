@@ -1,0 +1,21 @@
+{
+  "title": "Hextris",
+  "description": "Fast-paced puzzle: rotate a hexagon to match falling colored blocks.",
+  "entry": "index.html",
+  "author": "The Hextris authors",
+  "license": "GPL-3.0",
+  "source": "https://github.com/Hextris/hextris",
+  "tags": [
+    "puzzle"
+  ],
+  "controls": "Left and right arrows or swipe",
+  "order": 80,
+  "height": 720,
+  "enabled": true,
+  "score": {
+    "order": "high",
+    "label": "Score",
+    "read": "window.score",
+    "over": "window.gameState===2"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "title": "Dino",
+  "description": "The endless runner from Chrome's offline page: jump cacti, duck under birds, and run as far as you can.",
+  "entry": "index.html",
+  "author": "The Chromium Authors (extracted by liuwayong, packaged by wayou)",
+  "license": "BSD-3-Clause",
+  "source": "https://github.com/wayou/t-rex-runner",
+  "tags": ["arcade", "runner", "classic"],
+  "controls": "Space or Up to jump, Down to duck, tap on a phone",
+  "thumbnail": "thumb.png",
+  "order": 35,
+  "height": 420,
+  "patches": [
+    "Removed the demo page's web-font link, the extra \"Press Space\" overlay and the demo GIFs so everything loads from Filed. The score is read from the game's distance meter."
+  ],
+  "enabled": true,
+  "score": {
+    "order": "high",
+    "label": "Distance",
+    "read": "(function(){var r=window.Runner&&Runner.instance_;if(!r||!r.distanceMeter)return null;var n=r.distanceMeter.getActualDistance(Math.ceil(r.distanceRan));return n>0?n:null;})()",
+    "over": "!!(window.Runner&&Runner.instance_&&Runner.instance_.crashed)"
+  }
+}

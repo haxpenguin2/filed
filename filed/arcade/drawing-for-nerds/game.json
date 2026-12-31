@@ -1,0 +1,4 @@
+{
+"rev": 5,"title":"drawing-for-nerds","description":"One player draws, everyone else races to guess. 2 to 12 players.","entry":"index.html",
+"author":"Filed","license":"MIT","source":"https://opensource.org/license/mit","controls":"Mouse or touch to draw, type to guess",
+"order":5,"height":720,"draw":true,"save_data":true}

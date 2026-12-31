@@ -1,0 +1,21 @@
+{
+  "title": "2048",
+  "description": "Slide tiles and merge matching numbers to reach 2048.",
+  "entry": "index.html",
+  "author": "Gabriele Cirulli",
+  "license": "MIT",
+  "source": "https://github.com/gabrielecirulli/2048",
+  "tags": [
+    "puzzle"
+  ],
+  "controls": "Arrow keys or swipe",
+  "order": 10,
+  "height": 720,
+  "enabled": true,
+  "score": {
+    "order": "high",
+    "label": "Score",
+    "read": "document.querySelector('.score-container').firstChild.textContent",
+    "over": "!!document.querySelector('.game-message.game-over')"
+  }
+}

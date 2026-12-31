@@ -1,0 +1,22 @@
+{
+  "title": "Blocks",
+  "description": "Falling-block puzzle: rotate and stack the pieces to clear lines.",
+  "entry": "index.html",
+  "author": "Jake Gordon",
+  "license": "MIT",
+  "source": "https://github.com/jakesgordon/javascript-tetris",
+  "tags": [
+    "puzzle",
+    "classic"
+  ],
+  "controls": "Space to start. Left and right move, up rotates, down drops a row",
+  "order": 20,
+  "height": 720,
+  "enabled": true,
+  "score": {
+    "order": "high",
+    "label": "Score",
+    "read": "document.getElementById('score').textContent",
+    "over": "document.getElementById('start').style.visibility!=='hidden'"
+  }
+}

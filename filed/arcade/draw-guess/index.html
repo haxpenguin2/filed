@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="__theme.css"><title>Draw &amp; Guess</title>
+<style>body{margin:0;padding:48px 12px 12px;font:15px sans-serif;background:#111;color:#eee;max-width:640px;margin:auto}
+canvas{width:100%;aspect-ratio:4/3;background:#fff;touch-action:none}#log{height:120px;overflow:auto}input,button{font:inherit;padding:6px}</style>
+<div>Room <input id="room" value="lobby" maxlength="12" size="10"> <button id="start">Start turn</button></div>
+<p id="status">Connecting…</p><canvas id="c" width="800" height="600"></canvas>
+<p id="players"></p><div id="log"></div>
+<input id="guess" maxlength="60" placeholder="Type a guess, press Enter">
+<script>
+var $=function(i){return document.getElementById(i)},g=$("c").getContext("2d"),turn=-1,seen=0,queue=[],you=false,last=null,busy=false;
+g.lineWidth=5;g.lineCap="round";
+function paint(l){g.beginPath();g.moveTo(l[0],l[1]);g.lineTo(l[2],l[3]);g.stroke()}
+function call(action,extra){var b=Object.assign({room:$("room").value,since:seen},extra);
+ return fetch("__draw/"+action,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(b)}).then(function(r){return r.json()}).then(function(s){
+  if(b.room!==$("room").value)return;
+  if(!s.ok){$("status").textContent=s.error;return}
+  if(s.turn!==turn){turn=s.turn;g.clearRect(0,0,800,600);if(seen){seen=0;return}}
+  s.lines.forEach(paint);seen=b.since+s.lines.length;you=s.you&&s.active;
+  $("status").textContent=s.active?(you?"Draw: "+s.word:s.drawer+" is drawing: "+s.word)+" ("+s.left+"s)":(s.players.length<2?"Waiting for another player…":"Press Start turn");
+  $("start").disabled=s.active||s.players.length<2;
+  $("players").textContent=s.players.map(function(p){return p[0]+" "+p[1]}).join(" · ");
+  var t=s.chat.join("\n");if($("log").innerText!==t){$("log").innerText=t;$("log").scrollTop=1e6}
+ }).catch(function(){$("status").textContent="Connection lost, retrying…"})}
+function tick(){if(busy)return;busy=true;var q=queue.splice(0,200);
+ (q.length?call("draw",{lines:q}):call("state")).finally(function(){busy=false})}
+function pos(e){var r=$("c").getBoundingClientRect(),f=function(v,m){return Math.max(0,Math.min(m,Math.round(v)))};
+ return[f((e.clientX-r.left)*800/r.width,800),f((e.clientY-r.top)*600/r.height,600)]}
+$("c").onpointerdown=function(e){if(you){last=pos(e);this.setPointerCapture(e.pointerId)}};
+$("c").onpointermove=function(e){if(you&&last){var p=pos(e),l=last.concat(p);paint(l);queue.push(l);last=p}};
+$("c").onpointerup=$("c").onpointercancel=function(){last=null};
+$("start").onclick=function(){call("start")};
+$("room").onchange=function(){turn=-1;seen=0;queue=[]};
+$("guess").onkeydown=function(e){e.stopPropagation();if(e.key==="Enter"&&this.value){call("guess",{text:this.value});this.value=""}};
+setInterval(tick,700);tick();
+</script>

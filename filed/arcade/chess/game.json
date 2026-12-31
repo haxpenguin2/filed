@@ -1,0 +1,26 @@
+{
+"rev": 3,
+  "title": "Chess",
+  "description": "Play chess against other people on this Filed server or against the computer, with a coach that rates your moves.",
+  "entry": "index.html",
+  "author": "Filed (pieces by Colin M.L. Burnett, via lichess)",
+  "license": "GPL-2.0-or-later (pieces); game code is part of Filed",
+  "source": "https://github.com/lichess-org/lila/tree/master/public/piece/cburnett",
+  "tags": [
+    "board",
+    "multiplayer",
+    "online",
+    "ai"
+  ],
+  "controls": "Click or drag a piece, then its destination",
+  "thumbnail": "thumb.png",
+  "order": 5,
+  "height": 760,
+  "patches": [
+    "Online play: Filed's server keeps every match, checks each move against the full rules and runs the clocks. The game page only talks to Filed through its own signed play address (game.json \"chess\": true).",
+    "Computer opponent and move coach: a small JavaScript engine (engine.js) runs in your browser; nothing is sent anywhere. The page takes its colours from your Filed theme."
+  ],
+  "save_data": true,
+  "chess": true,
+  "enabled": true
+}

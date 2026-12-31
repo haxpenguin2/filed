@@ -1,0 +1,40 @@
+{
+  "title": "Minesweeper",
+  "description": "Find every mine without clicking one.",
+  "entry": "index.html",
+  "author": "Michael Butler",
+  "license": "GPL-3.0",
+  "source": "https://github.com/michaelbutler/minesweeper",
+  "tags": [
+    "puzzle",
+    "classic"
+  ],
+  "controls": "Click to reveal, right-click to flag",
+  "order": 40,
+  "height": 720,
+  "patches": [
+    "jQuery 1.7.2 is bundled instead of loaded from a CDN",
+    "removed the external 'Fork me on GitHub' ribbon image",
+    "reports your winning time to the arcade scoreboard (one line in winGame)"
+  ],
+  "enabled": true,
+  "score": {
+    "order": "low",
+    "unit": "seconds",
+    "label": "Time",
+    "boards": [
+      {
+        "id": "beginner",
+        "label": "Beginner"
+      },
+      {
+        "id": "intermediate",
+        "label": "Intermediate"
+      },
+      {
+        "id": "expert",
+        "label": "Expert"
+      }
+    ]
+  }
+}

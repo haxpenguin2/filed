@@ -1,0 +1,22 @@
+{
+  "title": "Snake",
+  "description": "Classic snake: eat, grow and don't hit the walls or your tail. Pick a color theme in the menu.",
+  "entry": "index.html",
+  "author": "Patrick Gillespie (patorjk)",
+  "license": "MIT",
+  "source": "https://github.com/patorjk/JavaScript-Snake",
+  "tags": [
+    "arcade",
+    "classic"
+  ],
+  "controls": "Arrow keys or WASD, space to start or pause",
+  "order": 30,
+  "height": 720,
+  "enabled": true,
+  "score": {
+    "order": "high",
+    "label": "Length",
+    "read": "(function(){var p=document.querySelectorAll('.snake-panel-component'),i,t,n;for(i=0;i<p.length;i++){t=p[i].textContent;if(t.indexOf('Length:')===0){n=parseInt(t.replace('Length:',''),10);return n>1?n:null;}}return null;})()",
+    "over": "!!document.querySelector('.snake-snakebody-dead')"
+  }
+}

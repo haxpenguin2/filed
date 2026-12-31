@@ -1,0 +1,98 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="__theme.css"><title>drawing-for-nerds</title>
+<style>
+*{box-sizing:border-box;border-radius:0}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--theme-page-bg,#111);color:var(--theme-text,#ddd);font:14px Arial,Helvetica,sans-serif}
+header{display:flex;gap:16px;align-items:center;padding:8px 110px 8px 12px;border-bottom:1px solid var(--theme-subtle-border,#333);flex-wrap:wrap}
+h1{font-size:20px;font-weight:normal;margin:0}
+input{font:inherit;background:var(--theme-input-bg,#181818);color:inherit;border:1px solid var(--theme-border,#555);padding:5px}
+a{color:var(--theme-link,#9bbcff);cursor:pointer}a:hover{color:var(--theme-link-hover,#c5d8ff);text-decoration:underline}
+a.on{text-decoration:underline;font-weight:bold}a.off{display:none}
+main{flex:1;min-height:0;display:grid;grid-template-columns:200px 1fr 280px;gap:10px;padding:10px 12px}
+.panel{border:1px solid var(--theme-subtle-border,#333);background:var(--theme-panel-bg,#181818);padding:8px 10px;min-height:0;overflow:auto}
+#left{display:flex;flex-direction:column;gap:8px;min-height:0}
+#word{font:24px monospace;letter-spacing:4px;text-align:center;white-space:pre-wrap;min-height:28px}
+#bar{height:4px;background:var(--theme-accent,#8db8ff);width:0;transition:width .7s linear}
+#stage{position:relative;flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+canvas{width:min(100cqw,133.33cqh);aspect-ratio:4/3;background:#fff;touch-action:none;cursor:crosshair}
+#tools{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;min-height:54px}#tools.off{visibility:hidden}
+#pal{display:grid;grid-template-columns:repeat(8,24px);gap:3px}#shades{display:grid;grid-template-columns:repeat(4,24px);gap:3px}.sw{height:24px;border:1px solid #888;cursor:pointer}
+.sw.on{outline:2px solid var(--theme-link,#9bbcff);outline-offset:1px}#size{width:120px}
+#dot{width:60px;height:54px;display:flex;align-items:center;justify-content:center;background:#fff}#dot i{border-radius:50%}
+.p{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--theme-divider,#292929)}
+.got{color:var(--theme-success,#a8dfa8)}.chat{display:flex;flex-direction:column;overflow:hidden}
+#log{flex:1;min-height:0;overflow:auto;white-space:pre-wrap;line-height:1.5}#flash{min-height:20px;color:var(--theme-success,#a8dfa8)}
+#banner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;background:rgba(0,0,0,.85);color:#fff;font-size:18px;padding:12px}
+#banner[hidden]{display:none}#banner b{font-size:32px;font-weight:normal}
+@media(max-width:800px){html,body{height:auto}main{display:flex;flex-direction:column}#stage{flex:none;height:75vw}#log{height:160px;flex:none}}
+</style>
+<header><h1>drawing-for-nerds</h1><span>Room <input id="room" value="lobby" maxlength="12" size="10"></span><a id="start">Start turn</a></header>
+<main><div class="panel" id="players"></div>
+<div id="left"><div id="status">Connecting…</div><div id="word"></div><div id="bar"></div><div id="stage"><canvas id="c" width="800" height="600"></canvas><div id="banner" hidden></div></div><div id="tools" class="off"></div></div>
+<div class="panel chat"><div id="log"></div><div id="flash"></div><input id="guess" maxlength="60" placeholder="Type a guess, press Enter"></div></main>
+<script>
+var $=function(i){return document.getElementById(i)},g=$("c").getContext("2d"),
+COLORS=["#111111","#757575","#e53935","#fb8c00","#fdd835","#7cb342","#2e7d32","#00acc1","#1e88e5","#283593","#8e24aa","#ec407a","#6d4c41","#ffccbc","#bdbdbd"],WHITE=16777215,
+base="#111111",color=0x111111,prev=0x111111,stroke_id=0,size=6,key="",seen=0,queue=[],you=false,last=null,busy=false,had=false,playing=null,timer=0;
+g.lineCap="round";
+function el(tag,text,cls){var e=document.createElement(tag);e.textContent=text;e.className=cls||"";return e}
+function hex(n){return"#"+(16777216+n).toString(16).slice(1)}
+function shade(c,t){var n=parseInt(c.slice(1),16),to=t<0?0:255,k=Math.abs(t);return[16,8,0].reduce(function(o,b){var v=n>>b&255;return o*256+Math.round(v+(to-v)*k)},0)}
+function paint(l){g.strokeStyle=hex(l[4]);g.lineWidth=l[5];g.beginPath();g.moveTo(l[0],l[1]);g.lineTo(l[2],l[3]);g.stroke()}
+function tools(){var t=$("tools");t.textContent="";
+ var dot=el("div",""),i=el("i","");dot.id="dot";i.style.cssText="width:"+Math.min(size,52)+"px;height:"+Math.min(size,52)+"px;background:"+hex(color)+";border:1px solid #999";dot.appendChild(i);
+ function swatch(box,css,on,fn){var w=el("span","","sw"+(on?" on":""));w.style.background=css;w.onclick=function(){fn();tools()};box.appendChild(w)}
+ var pal=el("div",""),shades=el("div","");pal.id="pal";shades.id="shades";
+ COLORS.forEach(function(c){swatch(pal,c,c===base&&color!==WHITE,function(){base=c;color=shade(c,0)})});
+ [-0.6,-0.4,-0.2,0,0.25,0.5,0.75].forEach(function(k){var n=shade(base,k);swatch(shades,hex(n),n===color,function(){color=n})});
+ var r=el("input","");r.id="size";r.type="range";r.min=2;r.max=60;r.value=size;r.oninput=function(){size=+r.value;i.style.width=i.style.height=Math.min(size,52)+"px"};
+ function link(name,on,fn){var a=el("a",name,on?"on":"");a.onclick=fn;t.appendChild(a)}
+ t.appendChild(pal);t.appendChild(shades);t.appendChild(r);t.appendChild(dot);
+ link("Brush (B)",color!==WHITE,brush);link("Eraser (E)",color===WHITE,eraser);link("Undo (Z)",false,undo);link("Clear",false,function(){queue=[];call("clear")})}
+function brush(){if(color===WHITE)color=prev;tools()}
+function eraser(){if(color!==WHITE)prev=color;color=WHITE;tools()}
+function undo(){var send=queue.splice(0);(send.length?call("draw",{lines:send}):Promise.resolve()).then(function(){call("undo")})}
+document.onkeydown=function(e){if(!you||/INPUT/.test(e.target.tagName)&&e.target.type!=="range")return;var k=e.key.toLowerCase();
+ if(k==="b")brush();else if(k==="e")eraser();else if(k==="z")undo();else if(k==="["||k==="]"){size=Math.max(2,Math.min(60,size+(k==="]"?4:-4)));tools()}};
+function call(action,extra){var b=Object.assign({room:$("room").value,since:seen},extra);
+ return fetch("__draw/"+action,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(b)}).then(function(r){return r.json()}).then(show.bind(null,b))
+ .catch(function(){$("status").textContent="Connection lost, retrying…"})}
+function banner(lines,ms){var n=$("banner");clearTimeout(timer);n.textContent="";n.hidden=false;
+ lines.forEach(function(t,i){n.appendChild(el(i===1?"b":"span",t))});if(ms)timer=setTimeout(function(){n.hidden=true},ms)}
+function rounds(s){if(s.active===playing)return;
+ if(s.active){$("flash").textContent="";banner(["Round "+s.round,s.you?"You are drawing":s.drawer+" is drawing",s.you?"Your word: "+s.word:"Get ready to guess"],2500)}
+ else if(playing&&s.last)banner(["Round "+s.round+" over",s.last.word,s.last.got.length?"Guessed by "+s.last.got.join(", "):"Nobody guessed it"],0);
+ else $("banner").hidden=true;
+ playing=s.active}
+function show(b,s){if(b.room!==$("room").value)return;
+ if(!s.ok){$("status").textContent=s.error;return}
+ if(s.close)$("flash").textContent="So close!";else if(b.text)$("flash").textContent="";
+ if(s.turn!==key){key=s.turn;queue=[];last=null;g.clearRect(0,0,800,600);if(seen){seen=0;return}}
+ rounds(s);
+ s.lines.forEach(paint);seen=b.since+s.lines.length;you=s.you&&s.active;
+ $("tools").className=you?"":"off";
+ var alone=s.players.length<2,mine=false;
+ $("status").textContent=s.active?(you?"Your turn! Draw this:":s.drawer+" is drawing")+", "+s.left+"s":alone?"Waiting for another player. Share the room name.":"Ready when you are.";
+ $("word").textContent=s.active?s.word:"";
+ $("bar").style.width=(s.active?100*s.left/s.total:0)+"%";
+ $("bar").style.background=s.left<15?"var(--theme-danger,#ff7777)":"";
+ $("start").className=s.active||alone?"off":"";
+ var box=$("players");box.textContent="";
+ s.players.forEach(function(p,i){var row=el("div","","p"+(p[2]?" got":""));
+  row.appendChild(el("span",p[0]+(s.active&&p[3]?" (drawing)":"")+(p[2]?" (guessed)":"")));row.appendChild(el("span",p[1]));box.appendChild(row)});
+ mine=s.active&&!you&&s.word.indexOf("_")<0;
+ if(mine&&!had)$("flash").textContent="You got it!";had=mine;
+ var t=s.chat.join("\n");if($("log").textContent!==t){$("log").textContent=t;$("log").scrollTop=1e6}}
+function tick(){if(busy)return;busy=true;var q=queue.splice(0,200);
+ (q.length?call("draw",{lines:q}):call("state")).finally(function(){busy=false})}
+function pos(e){var r=$("c").getBoundingClientRect(),f=function(v,m){return Math.max(0,Math.min(m,Math.round(v)))};
+ return[f((e.clientX-r.left)*800/r.width,800),f((e.clientY-r.top)*600/r.height,600)]}
+function stroke(a,b){var l=a.concat(b,color,size,stroke_id);paint(l);queue.push(l)}
+$("c").onpointerdown=function(e){if(you){stroke_id=Date.now()%1000000000;last=pos(e);stroke(last,last);this.setPointerCapture(e.pointerId)}};
+$("c").onpointermove=function(e){if(you&&last){var p=pos(e);stroke(last,p);last=p}};
+$("c").onpointerup=$("c").onpointercancel=function(){last=null};
+$("start").onclick=function(){call("start")};
+$("room").onchange=function(){key="";seen=0;queue=[];playing=null;clearTimeout(timer);$("banner").hidden=true};
+$("guess").onkeydown=function(e){e.stopPropagation();if(e.key==="Enter"&&this.value){call("guess",{text:this.value});this.value=""}};
+tools();setInterval(tick,700);tick();
+</script>

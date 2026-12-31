@@ -1,0 +1,7 @@
+{
+  "duration_seconds": 300,
+  "opens_at": null,
+  "closes_at": null,
+  "admins": ["your-username-here"],
+  "description": "Find as many files from the list as you can before time runs out. One attempt."
+}

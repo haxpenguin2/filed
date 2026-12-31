@@ -1,0 +1,26 @@
+{
+  "title": "Road Hopper",
+  "description": "Hop a chicken across roads, rails and rivers without getting hit.",
+  "entry": "index.html",
+  "author": "Shuvam Manna",
+  "license": "MIT",
+  "source": "https://github.com/GeekBoySupreme/crossy-road",
+  "tags": [
+    "arcade",
+    "3d"
+  ],
+  "controls": "Arrow keys or WASD",
+  "order": 100,
+  "height": 720,
+  "patches": [
+    "three.js r99 (MIT) is bundled instead of loaded from a CDN",
+    "removed the external Font Awesome script"
+  ],
+  "enabled": true,
+  "score": {
+    "order": "high",
+    "label": "Hops",
+    "read": "document.getElementById('counter').textContent",
+    "over": "gameOver"
+  }
+}

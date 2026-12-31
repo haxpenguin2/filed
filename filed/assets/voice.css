@@ -1,0 +1,141 @@
+.vc-shell { max-width: 1080px; margin: 0 auto; }
+.vc-head { display:flex; align-items:center; gap:14px; min-height:42px; border-bottom:1px solid #333; margin-bottom:12px; }
+.vc-head strong { color:#eee; font-size:16px; }
+.vc-head .small { margin-left:auto; }
+.vc-main { display:flex; flex-direction:column; gap:12px; }
+.vc-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+.vc-toolbar button { background:#252525; color:#ddd; border:1px solid #555; padding:7px 11px; cursor:pointer; }
+.vc-toolbar button:disabled { opacity:.45; cursor:not-allowed; }
+.vc-divider { height:24px; border-left:1px solid #444; margin:0 3px; }
+.vc-note { color:#999; font-size:12px; }
+.vc-people, .vc-recordings { border-top:1px solid #333; padding-top:9px; }
+.vc-people h3 { margin:0 0 8px; color:#ddd; font-size:13px; font-weight:normal; }
+#vc-people-list { display:flex; flex-wrap:wrap; gap:7px; }
+.vc-person { display:flex; align-items:center; gap:7px; border:1px solid #383838; background:#191919; padding:7px 9px; }
+.vc-dot { width:8px; height:8px; border-radius:0; background:#68b879; display:inline-block; }
+.vc-dot.muted { background:#bb9956; }
+.vc-person-name { color:#ddd; }
+.vc-person-state { color:#888; font-size:11px; }
+.vc-empty { color:#888; font-size:12px; }
+.vc-screens { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:9px; }
+.vc-screen-card { background:#090909; border:1px solid #333; padding:7px; min-width:0; }
+.vc-screen-label { color:#aaa; font-size:12px; padding-bottom:6px; }
+.vc-screen-card video { display:block; width:100%; max-height:56vh; object-fit:contain; background:#000; }
+.vc-audio { display:none; }
+.vc-recording-link { color:#9bbcff; text-decoration:underline; }
+@media (max-width:640px) {
+  .vc-head { gap:9px; flex-wrap:wrap; }
+  .vc-toolbar { gap:5px; }
+  .vc-toolbar button { padding:8px; }
+  .vc-divider { display:none; }
+}
+
+
+/* Filed 1.2.14: voice controls inherit the homepage palette without changing layout. */
+#filed-vc .vc-main { color: #dddddd; background: #111111; }
+#filed-vc .vc-toolbar button {
+    color: #dddddd;
+    background: #252525;
+    border: 1px solid #555555;
+    box-shadow: none;
+    font-family: inherit;
+}
+#filed-vc .vc-toolbar button:hover {
+    color: #ffffff;
+    background: #303030;
+    border-color: #888888;
+}
+#filed-vc .vc-toolbar .quiet-button {
+    color: #9bbcff;
+    background: transparent;
+    border-color: transparent;
+}
+#filed-vc .vc-toolbar .quiet-button:hover {
+    color: #c5d8ff;
+    background: #303030;
+    border-color: #555555;
+}
+#filed-vc .vc-person { color: #dddddd; background: #181818; border-color: #444444; }
+#filed-vc .vc-screen-card { background: #111111; border-color: #444444; }
+#filed-vc .vc-note,
+#filed-vc .vc-person-state,
+#filed-vc .vc-empty { color: #888888; }
+#filed-vc .vc-recording-link { color: #9bbcff; }
+
+
+/* Filed 1.2.100: match HaxCat's purple identity in the voice roster. */
+#filed-vc .vc-person-name.vc-haxcat-name {
+    background-image:linear-gradient(100deg,#4c1d95 0%,#7137b8 30%,#c9a6ff 66%,#6d28a8 100%);
+    background-size:220% 100%;
+    background-position:0 50%;
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+    color:transparent;
+    text-shadow:0 0 5px rgba(126,58,196,.58),0 0 12px rgba(192,132,252,.38);
+    animation:filed-root-name-shimmer 4.8s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion:reduce) { #filed-vc .vc-person-name.vc-haxcat-name { animation:none !important; } }
+
+
+/* Filed 1.2.124: display names, name colors and role badges in the voice roster. */
+#filed-vc .vc-person-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#filed-vc .vc-person .chat-role-list { display:inline-flex; flex:0 1 auto; flex-wrap:nowrap; align-items:center; gap:4px; min-width:0; overflow:hidden; }
+#filed-vc .vc-person .chat-role-badge { display:inline-flex; flex:0 0 auto; align-items:center; gap:3px; padding:0 4px; border:1px solid #777; font-size:9px; line-height:1.3; white-space:nowrap; }
+#filed-vc .vc-person .chat-role-icon { width:12px; height:12px; object-fit:contain; }
+
+
+/* Filed 1.2.169: in-call microphone and speaker selection. */
+#filed-vc .vc-device-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: inherit;
+    font-size: 11px;
+    white-space: nowrap;
+}
+#filed-vc .vc-device-control select {
+    width: 145px;
+    max-width: 18vw;
+    min-width: 92px;
+    min-height: 27px;
+    box-sizing: border-box;
+    padding: 3px 5px;
+    border: 1px solid var(--links-rule, currentColor);
+    border-radius: 0;
+    background: var(--links-bg, transparent);
+    color: inherit;
+    font: inherit;
+}
+#filed-vc .vc-device-control select:disabled { opacity: .55; cursor: not-allowed; }
+#filed-vc .vc-device-control select:focus-visible { outline: 2px solid var(--links-accent, currentColor); outline-offset: 2px; }
+#filed-vc.vc-persistent-dock-active .vc-device-control { font-size: 9px; gap: 3px; }
+#filed-vc.vc-persistent-dock-active .vc-device-control select { width: 112px; max-width: 16vw; min-width: 76px; min-height: 23px; padding: 2px 4px; font-size: 9px; }
+@media (max-width: 640px) {
+    #filed-vc:not(.vc-persistent-dock-active) .vc-device-control { flex: 1 1 130px; }
+    #filed-vc:not(.vc-persistent-dock-active) .vc-device-control select { width: 100%; max-width: none; }
+}
+
+/* Root names retain a solid visible fill if the browser cannot paint the gradient overlay. */
+#filed-vc .vc-person-name.chat-root-name {
+    position:relative;
+    color:#f07cba !important;
+    -webkit-text-fill-color:#f07cba !important;
+    text-shadow:0 0 5px rgba(255,91,190,.42),0 0 10px rgba(91,151,255,.3);
+}
+#filed-vc .vc-person-name.chat-root-name[data-glow-text]::after {
+    content:attr(data-glow-text);
+    position:absolute; left:0; top:0; z-index:1;
+    color:transparent; -webkit-text-fill-color:transparent;
+    font:inherit; line-height:inherit; letter-spacing:inherit; white-space:nowrap;
+    background-image:linear-gradient(100deg,#ff77c8 0%,#e947a8 28%,#77aaff 68%,#b7a0ff 100%);
+    background-size:220% 100%; background-position:0 50%;
+    -webkit-background-clip:text; background-clip:text;
+    text-shadow:none; pointer-events:none;
+    animation:filed-root-name-shimmer 4.8s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion:reduce) {
+    #filed-vc .vc-person-name.chat-root-name[data-glow-text]::after { animation:none !important; }
+}

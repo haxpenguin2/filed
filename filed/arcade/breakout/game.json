@@ -1,0 +1,22 @@
+{
+  "title": "Breakout",
+  "description": "Bounce the ball off the paddle and clear the bricks.",
+  "entry": "index.html",
+  "author": "Jake Gordon",
+  "license": "MIT",
+  "source": "https://github.com/jakesgordon/javascript-breakout",
+  "tags": [
+    "arcade",
+    "classic"
+  ],
+  "controls": "Left and right arrows, space to start",
+  "order": 50,
+  "height": 720,
+  "enabled": true,
+  "score": {
+    "order": "high",
+    "label": "Score",
+    "read": "Game.current.score.score",
+    "over": "Game.current.score.lives===0"
+  }
+}

@@ -1,0 +1,34 @@
+ARCADE RULES
+
+Scoring
+- Every scored game has one or more boards (for example a difficulty or a level). Each board has its own leaderboard.
+- Your best result on a board is the one that counts. Higher is better on most boards; on timed boards lower is better.
+- If two players have the same best result, whoever reached it first ranks higher.
+- Overall points are added up across every board you have played:
+    1st place 10, 2nd place 7, 3rd place 5, 4th place 3, 5th place 2, everyone else who has played 1.
+- The overall scoreboard ranks players by total points. The Overall champion is the player at the top.
+- Scores are sent by the game itself and checked by the server. Results that are not valid are rejected.
+- The server accepts at most 120 score submissions per minute per account.
+
+DUEL RULES
+
+Starting a duel
+- You can challenge any other approved player on any scored game and board.
+- You cannot challenge yourself.
+- You can only have one open challenge to the same player on the same game at a time.
+- The other player has to accept before anyone plays. They can decline, and you can cancel a challenge they have not answered yet.
+- A challenge that is not finished within 7 days expires.
+- You get a ping when someone challenges you, accepts or declines your challenge, or when a duel finishes.
+
+Playing a duel
+- Both players play the same game and board on their own time. You do not have to play at the same moment.
+- Your duel result is the best score you reach during your run. Your result is locked in when that run ends (game over).
+- You get one result per duel. Once it is submitted you cannot play it again.
+- You can leave the page after submitting and come back later.
+
+Results
+- Neither player can see the other's result until both have finished.
+- The better result on the board wins. The same result is a tie.
+- When a duel finishes, both results are added to that board's normal leaderboard.
+- Duel standings show wins, losses, ties and win streak.
+- Finished and cancelled duels disappear from the Duels page.

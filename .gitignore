@@ -1,0 +1,9 @@
+# secrets / local config — commit deploy.env.example only
+deploy.env
+.env
+*.pem
+*.key
+
+# python caches
+__pycache__/
+*.pyc

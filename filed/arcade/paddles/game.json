@@ -1,0 +1,17 @@
+{
+  "title": "Paddles",
+  "description": "Two-paddle table tennis against the computer, or with a friend on the same keyboard.",
+  "entry": "index.html",
+  "author": "Jake Gordon",
+  "license": "MIT",
+  "source": "https://github.com/jakesgordon/javascript-pong",
+  "tags": [
+    "arcade",
+    "classic",
+    "two-player"
+  ],
+  "controls": "0 for demo, 1 for one player, 2 for two players. Q/A and P/L move the paddles",
+  "order": 60,
+  "height": 720,
+  "enabled": true
+}

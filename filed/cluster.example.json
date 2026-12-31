@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "cluster_id": "my-filed-network",
+  "node_id": "filed-main",
+  "node_name": "Main Filed server",
+  "node_url": "https://filed-main.example.net",
+  "shared_secret": "REPLACE_WITH_THE_SAME_RANDOM_SECRET_ON_EVERY_NODE",
+  "heartbeat_interval_seconds": 15,
+  "allow_insecure_http": false,
+  "video_worker": "filed-node-2",
+  "peers": [
+    {
+      "id": "filed-node-2",
+      "name": "Secondary Filed server",
+      "url": "https://filed-node-2.example.net"
+    }
+  ]
+}

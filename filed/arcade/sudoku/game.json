@@ -1,0 +1,15 @@
+{
+  "title": "Sudoku",
+  "description": "Fill the grid so every row, column and box contains 1-9. Generate puzzles at any difficulty.",
+  "entry": "demo/index.html",
+  "author": "Rob McGuire-Dale (robatron)",
+  "license": "MIT",
+  "source": "https://github.com/robatron/sudoku.js",
+  "tags": [
+    "puzzle"
+  ],
+  "controls": "Mouse and keyboard",
+  "order": 90,
+  "height": 720,
+  "enabled": true
+}

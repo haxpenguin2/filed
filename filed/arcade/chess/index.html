@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess</title>
+<link rel="stylesheet" href="__theme.css">
+<link rel="stylesheet" href="chess.css">
+</head>
+<body>
+<div id="app">
+  <section id="lobby" hidden></section>
+  <section id="game" hidden>
+    <div id="game-top">
+      <a href="#" id="back">Lobby</a>
+      <a href="#" id="flip">Flip board</a>
+      <span id="status"></span>
+    </div>
+    <div id="game-main">
+      <div id="board-wrap">
+        <div class="strip" id="strip-top"><span class="who"></span><span class="mat"></span><span class="clock"></span></div>
+        <div id="board-row">
+          <div id="evalbar" hidden><div class="eb"></div><div class="ew"></div><span class="num top"></span><span class="num bottom"></span></div>
+          <div id="board" role="grid" aria-label="Chess board"></div>
+        </div>
+        <div class="strip" id="strip-bottom"><span class="who"></span><span class="mat"></span><span class="clock"></span></div>
+      </div>
+      <aside id="side">
+        <div id="result" hidden></div>
+        <div id="coach" hidden></div>
+        <div id="nav"></div>
+        <div id="moves"></div>
+        <div id="review"></div>
+        <div id="actions"></div>
+      </aside>
+    </div>
+  </section>
+  <p id="message" class="error" hidden></p>
+</div>
+<div id="promo" hidden></div>
+<script src="engine.js"></script>
+<script src="analysis.js"></script>
+<script src="chess.js"></script>
+</body>
+</html>

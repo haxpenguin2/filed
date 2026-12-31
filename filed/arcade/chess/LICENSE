@@ -1,0 +1,8 @@
+Chess piece graphics (pieces/*.svg): "cburnett" set by Colin M.L. Burnett, taken unmodified from
+https://github.com/lichess-org/lila/tree/master/public/piece/cburnett
+Licensed under the GNU General Public License, version 2 or (at your option) any later version
+(https://www.gnu.org/licenses/gpl-2.0.txt). The lichess repository lists it as "GPLv2+" in its COPYING.md.
+Wikimedia Commons also offers the same artwork under CC BY-SA 3.0.
+
+The board, lobby and match code in this folder (index.html, chess.css, chess.js) and the rules/matchmaking on the
+server (filed/chesslib.py, filed/arcade_chess.py) were written for Filed.
