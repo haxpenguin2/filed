@@ -89,7 +89,7 @@ class ChatCommandSurfaceTests(unittest.TestCase):
         styles = (assets / "site.css").read_text(encoding="utf-8")
         self.assertIn("function openChatUtilityPanel(id)", script)
         self.assertIn("function toggleChatUtilityPanel(id)", script)
-        self.assertIn('var chatUtilityPanelIds = ["chat-emoji-picker", "chat-server-picker", "chat-sound-picker", "chat-meme-picker", "chat-online"]', script)
+        self.assertIn('var chatUtilityPanelIds = ["chat-emoji-picker", "chat-server-picker", "chat-sound-picker", "chat-meme-picker", "chat-online", "chat-upload-search"]', script)
         self.assertIn(".chat-file-open-panel > .chat-document-panel", styles)
         self.assertIn(".chat-file-open-panel .chat-transcript-wrap", styles)
         self.assertNotIn('class="file-table chat-active-file-table"', (Path(__file__).parents[1] / "filed" / "server.py").read_text(encoding="utf-8"))

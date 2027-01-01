@@ -45,7 +45,7 @@ class MemeCreatorAndEmojiShortcodeTests(unittest.TestCase):
         self.assertIn('meme_creator_widget_html(meme_csrf, MEME_EDITED_PATH, meme_can_save, chat_mode=True)', server)
         self.assertIn('"chat-meme-picker"', chat)
         self.assertIn('toggleChatUtilityPanel("chat-meme-picker")', chat)
-        self.assertIn('src="/assets/meme-maker.js?v=1.2.214"', server)
+        self.assertIn('src="/assets/meme-maker.js"', server)
         with mock.patch.object(filed_server, "CHAT_SECRET", b"test-chat-secret"), \
              mock.patch.object(filed_server, "chat_file_owner", return_value=None):
             panel = filed_server.chat_document_panel_html({"uid": 7, "name": "alice"}, "session-token", "chat.txt", "/")
@@ -171,7 +171,7 @@ class MemeCreatorAndEmojiShortcodeTests(unittest.TestCase):
         self.assertIn('grid-template-columns: minmax(250px, 310px) minmax(0, 1fr)', css)
         self.assertIn('--links-control-height: 32px', css)
         self.assertIn(':is(html body #page, #chat-meme-picker.chat-meme-fullscreen)', css)
-        self.assertIn('href="/assets/site.css?v=1.2.214"', server)
+        self.assertIn('href="/assets/site.css"', server)
 
     def test_meme_creator_has_no_redundant_example_caption_copy(self):
         server = (ROOT / "filed" / "server.py").read_text(encoding="utf-8")

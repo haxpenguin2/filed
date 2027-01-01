@@ -570,10 +570,16 @@ CHAT_RATE_GUARD = {}
 CHAT_LOGIN_IP_THROTTLE = filed_security.LoginThrottle(free_failures=8, base_delay=30, max_delay=900)
 CHAT_LOGIN_ACCOUNT_THROTTLE = filed_security.LoginThrottle(free_failures=6, base_delay=20, max_delay=300)
 
-# Persistent Filed metadata lives beside the project package, never in the shared
-# public file tree. The activity log is exposed only through the authenticated
+# Persistent Filed metadata (activity log, manual drag order) lives beside the data
+# root, never in the shared public file tree and never inside the code checkout:
+# git-driven deploys pull and reset the checkout, and runtime state stored inside it
+# used to be reverted there. FILED_MANIFEST_DIR overrides when an install wants the
+# state somewhere else. The activity log is exposed only through the authenticated
 # /manifest/log.txt route.
-MANIFEST_DIR = Path(__file__).resolve().parent.parent / "manifest"
+MANIFEST_DIR = Path(filed_env(
+    "FILED_MANIFEST_DIR", "NASDRIVE_MANIFEST_DIR",
+    str(Path(ROOT_TEXT).parent / ".nasdrive-manifest"),
+))
 ACTIVITY_LOG_PATH = MANIFEST_DIR / "log.txt"
 ENTRY_ORDER_PATH = MANIFEST_DIR / "entry-order.json"
 MANIFEST_LOCK = threading.RLock()
@@ -597,6 +603,27 @@ CLUSTER = None         # filed_cluster.ClusterManager when FILED_CLUSTER_CONFIG 
 CLUSTER_ERROR = ""
 SESSION_CACHE = perf.TTLCache(3.0, limit=2048)
 ASSET_VERSION = "1.2.214"
+
+
+def _asset_cache_key():
+    """Hash the served assets so browser caches invalidate themselves automatically.
+
+    Every /assets/ reference gains its ?v= at render time from this value (see
+    perf.version_assets), so editing any JS/CSS gives it a brand-new URL on the
+    next deploy — no manual version bump, no hard refresh.
+    """
+    digest = hashlib.sha1()
+    try:
+        for path in sorted(ASSET_ROOT.iterdir()):
+            if path.is_file():
+                digest.update(path.name.encode("utf-8"))
+                digest.update(path.read_bytes())
+    except OSError:
+        return ASSET_VERSION
+    return digest.hexdigest()[:12]
+
+
+ASSET_CACHE_KEY = _asset_cache_key()
 AGE_TEMP_PREVIEWS = {}
 AGE_TEMP_PREVIEWS_LOCK = threading.RLock()
 AGE_TEMP_PREVIEW_TTL = 15 * 60
@@ -897,13 +924,19 @@ def _read_entry_order_locked():
 
 
 def _write_entry_order_locked(directories):
-    MANIFEST_DIR.mkdir(parents=True, exist_ok=True)
-    temporary = ENTRY_ORDER_PATH.with_name(ENTRY_ORDER_PATH.name + ".tmp")
-    temporary.write_text(
-        json.dumps({"version": 1, "directories": directories}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    os.replace(temporary, ENTRY_ORDER_PATH)
+    try:
+        ENTRY_ORDER_PATH.parent.mkdir(parents=True, exist_ok=True)
+        temporary = ENTRY_ORDER_PATH.with_name(ENTRY_ORDER_PATH.name + ".tmp")
+        temporary.write_text(
+            json.dumps({"version": 1, "directories": directories}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(temporary, ENTRY_ORDER_PATH)
+    except OSError as exc:
+        # Persisting the manual order must not turn a successfully completed file
+        # operation into a misleading failure page — the same rule the activity log
+        # follows. The error stays visible in service logs.
+        print("Filed entry order write failed: %s" % exc, file=sys.stderr)
 
 
 def order_directory_entries(directory, entries):
@@ -6998,7 +7031,7 @@ def page(title, body, status=200):
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 %s<title>%s</title>
-<link rel="stylesheet" type="text/css" href="/assets/site.css?v=1.2.214">
+<link rel="stylesheet" type="text/css" href="/assets/site.css">
 <script type="text/javascript" src="/assets/audio-compat.js"></script>
 </head>
 <body><div id="filed-navigation-loader" aria-hidden="true" style="background:#9bbcff !important;background-color:#9bbcff !important;background-image:none !important;"><span></span></div><div id="page">
@@ -9691,7 +9724,7 @@ def meme_creator_page_body(csrf_token, save_path, can_save):
     return ('''<div class="file-browser-shell meme-maker-shell">
 <div class="file-browser-top"><div class="path"><a href="/">Files</a> / Meme creator</div><div class="file-browser-nav"><a href="/">Files</a><a href="/chat">Chat</a><a href="/account">Account</a></div></div>
 %s
-<script src="/assets/meme-maker.js?v=1.2.214" type="text/javascript"></script>
+<script src="/assets/meme-maker.js" type="text/javascript"></script>
 </div>''') % meme_creator_widget_html(csrf_token, save_path, can_save)
 
 
@@ -9752,7 +9785,7 @@ class Handler(BaseHTTPRequestHandler):
         header_names = {str(key).lower() for key, _ in (headers or [])}
         if content_type.startswith("text/html") and b"/assets/" in data:
             # Versioned asset URLs can then be cached by the browser for a year.
-            data = perf.version_assets(data.decode("utf-8"), ASSET_VERSION).encode("utf-8")
+            data = perf.version_assets(data.decode("utf-8"), ASSET_CACHE_KEY).encode("utf-8")
         compressed = None
         if "content-encoding" not in header_names and perf.is_compressible(content_type) and self.wants_gzip():
             if precompressed is not None:
@@ -10243,8 +10276,8 @@ class Handler(BaseHTTPRequestHandler):
             '<div class="atlas-card"><h3 id="atlas-biggest-title">Biggest files</h3><ol id="atlas-biggest" class="atlas-biggest"></ol></div>'
             '<div class="atlas-card"><h3>Recently added</h3><ol id="atlas-recent" class="atlas-biggest"></ol></div>'
             '</aside></div></div>'
-            '<script type="text/javascript" src="/assets/atlas.js?v=%s"></script>'
-        ) % (html.escape(focus, quote=True), ASSET_VERSION)
+            '<script type="text/javascript" src="/assets/atlas.js"></script>'
+        ) % (html.escape(focus, quote=True),)
         self.respond_page("Filed / Map", body)
 
     def storage_analysis_page(self, api_url, activity_url=None):
@@ -17540,7 +17573,7 @@ def account_sona_markup(csrf, sona_url):
     if sona_url:
         out += ('<form method="post" action="/account/sona" class="account-sona-clear-form"><input type="hidden" name="csrf" value="%s">'
                 '<input type="hidden" name="action" value="clear"><button class="button" type="submit">Remove sona</button></form>' % html.escape(csrf, quote=True))
-    out += '<script type="text/javascript" src="/assets/sona-crop.js?v=%s"></script></div>' % ASSET_VERSION
+    out += '<script type="text/javascript" src="/assets/sona-crop.js"></script></div>'
     return out
 
 
@@ -21346,7 +21379,7 @@ def chat_join_page(handler, message="", next_to="/chat", notice=""):
     handler.respond_page("Account", body)
 
 
-CHAT_PAGE_SCRIPT = '<script type="text/javascript" src="/assets/stream-player.js?v=1.2.214"></script><script type="text/javascript" src="/assets/emoji-library.js?v=1.2.214"></script><script type="text/javascript" src="/assets/chat.js?v=1.2.214"></script><script type="text/javascript" src="/assets/meme-maker.js?v=1.2.214"></script>'
+CHAT_PAGE_SCRIPT = '<script type="text/javascript" src="/assets/stream-player.js"></script><script type="text/javascript" src="/assets/emoji-library.js"></script><script type="text/javascript" src="/assets/chat.js"></script><script type="text/javascript" src="/assets/meme-maker.js"></script>'
 
 
 def chat_document_panel_html(handler_session, token, relative_path, back_url):

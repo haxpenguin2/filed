@@ -100,10 +100,13 @@ class AccountSonaTests(unittest.TestCase):
         self.assertIn('action="/account/sona"', markup)
         self.assertIn('name="sona_file"', markup)
         self.assertIn('id="account-sona-canvas"', markup)
-        self.assertIn("/assets/sona-crop.js?v=", markup)
+        self.assertIn("/assets/sona-crop.js", markup)
         self.assertNotIn("Remove sona", markup)
         self.assertIn("Remove sona", server.account_sona_markup("tok", "/chat/sona?id=1&v=1"))
         src = Path(server.__file__).read_text(encoding="utf-8")
+        # Asset URLs carry their cache key at render time (see ASSET_CACHE_KEY),
+        # so editing the script alone gives browsers a fresh ?v= URL.
+        self.assertIn('perf.version_assets(data.decode("utf-8"), ASSET_CACHE_KEY)', src)
         self.assertIn('"sona-crop.js": "application/javascript; charset=utf-8"', src)
         self.assertIn('parsed.path == "/chat/sona"', src)
         self.assertIn('parsed.path == "/account/sona"', src)

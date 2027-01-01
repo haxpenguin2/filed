@@ -56,8 +56,9 @@ class MemeCaptionDraggingTests(unittest.TestCase):
 
     def test_release_is_versioned_so_browsers_refetch_the_script(self):
         server = (ROOT / "filed" / "server.py").read_text(encoding="utf-8")
-        self.assertIn('/assets/meme-maker.js?v=1.2.214', server)
-        self.assertIn('ASSET_VERSION = "1.2.214"', server)
+        self.assertIn('src="/assets/meme-maker.js"', server)
+        self.assertIn("ASSET_CACHE_KEY = _asset_cache_key()", server)
+        self.assertIn('perf.version_assets(data.decode("utf-8"), ASSET_CACHE_KEY)', server)
 
 
 if __name__ == "__main__":
