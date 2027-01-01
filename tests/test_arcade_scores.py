@@ -220,13 +220,16 @@ class HttpTests(Base):
 
 class BundledScoreTests(unittest.TestCase):
     def test_bundled_games_report_scores_and_terminalformer2_is_included(self):
-        for game_id in ("2048", "blocks", "snake", "minesweeper", "breakout", "invaders", "hextris", "road-hopper", "dino", "terminalformer2"):
+        for game_id in ("2048", "blocks", "snake", "minesweeper", "breakout", "invaders", "hextris", "road-hopper", "dino", "sudoku", "terminalformer2"):
             config = arcade.read_game_config(arcade.BUNDLED_DIR / game_id)
             self.assertIsNotNone(config["score"], game_id)
         tf2 = arcade.read_game_config(arcade.BUNDLED_DIR / "terminalformer2")
         self.assertEqual(tf2["score"]["order"], "low")
         self.assertEqual(len(tf2["score"]["boards"]), 18)
         self.assertEqual(arcade.read_game_config(arcade.BUNDLED_DIR / "minesweeper")["score"]["order"], "low")
+        sudoku = arcade.read_game_config(arcade.BUNDLED_DIR / "sudoku")
+        self.assertEqual((sudoku["score"]["order"], sudoku["score"]["unit"]), ("low", "seconds"))
+        self.assertEqual(len(sudoku["score"]["boards"]), 4)
 
     def test_older_installs_gain_scoring(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -233,6 +233,71 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(self.call(7, "move", "POST", {"id": 999, "move": "e2e4"})[0], 404)
         self.assertEqual(self.call(7, "create", "PUT", {})[0], 405)
 
+    def score_rows(self):
+        with self.host.db() as db:
+            if not db.execute("SELECT name FROM sqlite_master WHERE name='arcade_scores'").fetchall():
+                return []
+            rows = db.execute("SELECT user_id, board, score, run_key, final FROM arcade_scores ORDER BY rowid").fetchall()
+        return [dict(row) for row in rows]
+
+    def test_resignation_wins_match_points(self):
+        game_id = self.start("white")
+        self.move(7, game_id, "e2e4"); self.move(8, game_id, "e7e5")
+        self.ok(8, "resign", "POST", {"id": game_id})
+        rows = self.score_rows()
+        self.assertEqual([(row["user_id"], row["board"], row["score"], row["final"]) for row in rows],
+                         [(7, "points", 3.0, 1)])                       # the loser gets no row
+
+    def test_agreed_draw_gives_both_players_a_point(self):
+        game_id = self.start("white")
+        self.move(7, game_id, "e2e4"); self.move(8, game_id, "e7e5")
+        self.ok(7, "draw", "POST", {"id": game_id, "do": "offer"})
+        self.ok(8, "draw", "POST", {"id": game_id, "do": "accept"})
+        rows = self.score_rows()
+        self.assertEqual(sorted((row["user_id"], row["score"]) for row in rows), [(7, 1.0), (8, 1.0)])
+
+    def test_time_out_scores_the_winner(self):
+        game_id = self.start("white", minutes=1)
+        self.move(7, game_id, "e2e4"); self.move(8, game_id, "e7e5")
+        with self.host.db() as db:
+            db.execute("UPDATE arcade_chess_games SET turn_started_ms=turn_started_ms-70000 WHERE id=?", (game_id,))
+        self.ok(8, "game", query={"id": game_id})
+        rows = self.score_rows()
+        self.assertEqual([(row["user_id"], row["score"]) for row in rows], [(8, 3.0)])   # white flagged: black wins
+
+    def test_points_accumulate_across_matches(self):
+        first = self.start("white")
+        self.move(7, first, "e2e4"); self.move(8, first, "e7e5")
+        self.ok(8, "resign", "POST", {"id": first})
+        second = self.start("white")
+        self.move(7, second, "e2e4"); self.move(8, second, "e7e5")
+        self.ok(8, "resign", "POST", {"id": second})
+        rows = [row for row in self.score_rows() if row["user_id"] == 7]
+        self.assertEqual([row["score"] for row in rows], [3.0, 6.0])    # one row per match, each the running total
+
+    def test_unfinished_games_never_score(self):
+        aborted = self.start("white")
+        self.ok(7, "resign", "POST", {"id": aborted})                   # before move 2: abort, not a result
+        active = self.start("white")
+        self.move(7, active, "e2e4"); self.move(8, active, "e7e5")
+        waiting = self.ok(7, "create", "POST", {})
+        self.ok(7, "cancel", "POST", {"id": waiting["id"]})
+        old = int(time.time()) - 15 * 24 * 3600
+        with self.host.db() as db:
+            db.execute("UPDATE arcade_chess_games SET updated_at=? WHERE id=?", (old, active))
+        self.assertEqual(self.ok(7, "game", query={"id": active})["game"]["reason"], "abandoned")
+        self.assertEqual(self.score_rows(), [])
+
+    def test_publish_is_idempotent_per_match(self):
+        with self.host.db() as db:
+            self.manager.scores.publish_chess_match(db, 42, 7, 8, "1-0", 1000)
+            self.manager.scores.publish_chess_match(db, 42, 7, 8, "1-0", 1000)
+            db.commit()
+        rows = self.score_rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["user_id"], rows[0]["score"]), (7, 3.0))
+        self.assertEqual(len(rows[0]["run_key"]), 32)
+
 
 class RouteTests(unittest.TestCase):
     """The page talks to the server only through its signed play address, and only when game.json enables it."""
