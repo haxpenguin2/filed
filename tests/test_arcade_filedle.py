@@ -161,14 +161,23 @@ class GameTests(unittest.TestCase):
         self.ok(7, "guess", "POST", {"word": wrong})
         self.ok(7, "guess", "POST", {"word": answer})
         self.ok(8, "guess", "POST", {"word": answer})
+        self.assertEqual(self.ok(7, "archive")["days"], [])      # today's word stays out of the archive until the day ends
+        with self.game._db() as db:
+            db.execute("INSERT INTO filedle_days(day, word, attribution, source, picked_at) VALUES(?,?,?,?,?)",
+                       ("2026-12-30", "brave", "alice", "chat", 1))
+            db.execute("INSERT INTO filedle_guesses(day, user_id, n, word) VALUES(?,?,?,?)",
+                       ("2026-12-30", 7, 1, "brave"))
         archive = self.ok(7, "archive")
         self.assertEqual(len(archive["days"]), 1)
         day = archive["days"][0]
-        self.assertEqual((day["day"], day["word"], day["solved"]), ("2026-12-31", answer, True))
+        self.assertEqual((day["day"], day["word"], day["solved"]), ("2026-12-30", "brave", True))
         self.assertFalse(self.ok(9, "archive")["days"][0]["solved"])
         log = self.ok(9, "day", query={"id": "2026-12-31"})
         self.assertEqual([r["name"] for r in log["results"]], ["bob", "alice"])   # solved first, fewer guesses first
         self.assertEqual([r["guesses"] for r in log["results"]], [1, 2])
+        self.assertEqual(log["word"], "")                         # today's word is masked until the day ends
+        yesterday = self.ok(9, "day", query={"id": "2026-12-30"})
+        self.assertEqual(yesterday["word"], "brave")
         self.assertEqual(self.call(9, "day", query={"id": "nope"})[0], 400)
         self.assertEqual(self.call(9, "day", query={"id": "2020-01-01"})[0], 404)
 
@@ -286,7 +295,7 @@ class RouteTests(unittest.TestCase):
         guessed = json.loads(self.request("/arcade/play/%s/filedle/__filedle/guess" % token, "POST", {"word": "crane"}).sent[0])
         self.assertEqual((guessed["ok"], guessed["n"]), (True, 1))
         archive = json.loads(self.request("/arcade/play/%s/filedle/__filedle/archive" % token).sent[0])
-        self.assertEqual(len(archive["days"]), 1)
+        self.assertEqual(archive["days"], [])                     # today's word is not in the archive yet
 
     def test_opt_in_and_signature_are_required(self):
         token = self.manager.make_token(7)

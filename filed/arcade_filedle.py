@@ -10,7 +10,8 @@ never picked again.
 
 Every guess is judged by the server, like chess: the word never reaches the browser until the game is
 over, and a finished game cannot be replayed.  The game also keeps an archive of every daily word, who
-texted it, and how everybody did that day.
+texted it, and how everybody did that day — today's word stays secret (hidden from the archive and the
+day log) until the day itself ends, so browsing can never leak it.
 
 Actions (GET unless noted):  today, stats, archive, day?id=DATE, POST guess.
 """
@@ -399,7 +400,8 @@ class Filedle:
                 "COUNT(DISTINCT g.user_id) AS players, "
                 "COUNT(DISTINCT CASE WHEN LOWER(g.word) = d.word THEN g.user_id END) AS wins "
                 "FROM filedle_days d LEFT JOIN filedle_guesses g ON g.day = d.day "
-                "WHERE d.word != '' GROUP BY d.day, d.word, d.attribution ORDER BY d.day DESC LIMIT 400").fetchall()
+                "WHERE d.word != '' AND d.day < ? GROUP BY d.day, d.word, d.attribution "
+                "ORDER BY d.day DESC LIMIT 400", (today_key(),)).fetchall()
             mine = {r["day"] for r in db.execute(
                 "SELECT DISTINCT g.day AS day FROM filedle_guesses g JOIN filedle_days d ON d.day = g.day "
                 "WHERE g.user_id=? AND LOWER(g.word) = d.word", (uid,)).fetchall()}
@@ -422,7 +424,8 @@ class Filedle:
         results = sorted(({"name": names.get(int(r["user_id"]), ""), "guesses": int(r["n"]),
                            "solved": bool(int(r["solved"]))} for r in rows),
                          key=lambda e: (-int(e["solved"]), e["guesses"], e["name"].casefold()))
-        return {"ok": True, "day": day_key, "word": str(row["word"] or ""),
+        word = str(row["word"] or "")
+        return {"ok": True, "day": day_key, "word": word if day_key != today_key() else "",   # today stays secret until the day ends
                 "attribution": self.attribution_of(row), "results": results}
 
     # ---- guessing --------------------------------------------------------------------
