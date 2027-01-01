@@ -605,9 +605,10 @@ CLUSTER = None         # filed_cluster.ClusterManager when FILED_CLUSTER_CONFIG 
 CLUSTER_ERROR = ""
 SYNC = None            # filed_sync.SyncManager when FILED_SYNC_CONFIG is enabled
 SYNC_ERROR = ""
-# Chat POST paths that write to the chat database. While this node is a sync
-# standby that has not been promoted, every one of them is refused so exactly
-# one node accepts chat writes at a time (filed.sync chat handoff).
+# Chat POST paths that write to the chat database. A sync standby forwards all
+# chat traffic to the primary (see proxy_chat_request), so these are refused —
+# keeping exactly one node accepting chat writes — only when the proxy cannot
+# reach the primary (filed.sync chat handoff).
 CHAT_WRITE_PATHS = frozenset((
     "/chat/register", "/chat/login", "/chat/logout", "/chat/shiny/set",
     "/chat/access", "/chat/mark-file", "/chat/typing", "/chat/send",
@@ -615,6 +616,88 @@ CHAT_WRITE_PATHS = frozenset((
     "/chat/avatar-upload", "/chat/avatar-clear", "/chat/notifications/read",
     "/chat/attach-server-file", "/chat/react", "/chat/upload", "/chat/emoji-upload",
 ))
+
+# Chat and voice paths that a sync standby forwards to the primary node. The
+# browser may land on either node through Cloudflare, so the standby answers
+# chat from the one node that accepts writes instead of bouncing the user.
+CHAT_PROXY_PATHS = ("/chat", "/vc")
+_CHAT_PROXY_WARN_EVERY = 30.0
+_chat_proxy_last_warn = 0.0
+
+
+def _is_chat_proxy_path(path):
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in CHAT_PROXY_PATHS)
+
+
+def proxy_chat_request(handler):
+    """Forward a /chat or /vc request to the primary node.
+
+    True means the request was answered from the primary; False means "handle
+    it locally" — no sync configured, this node is the writer, or the primary
+    is unreachable (local handling then serves possibly-lagging reads and the
+    normal read-only refusal for writes)."""
+    if SYNC is None:
+        return False
+    target = SYNC.primary_url
+    if not target:
+        return False
+    body = b""
+    if handler.command == "POST":
+        try:
+            length = int(handler.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if length > 256 * 1024 * 1024:
+            return False
+        if length:
+            body = handler.rfile.read(length)
+    conn = None
+    try:
+        parsed = urlsplit(target)
+        if parsed.scheme == "https":
+            conn = http.client.HTTPSConnection(parsed.netloc, timeout=60)
+        else:
+            conn = http.client.HTTPConnection(parsed.netloc, timeout=60)
+        # No Accept-Encoding upstream: the response is copied byte-for-byte and
+        # Content-Encoding is not forwarded, so the primary must send identity.
+        conn.putrequest(handler.command, handler.path, skip_accept_encoding=True)
+        cookie = handler.headers.get("Cookie")
+        if cookie:
+            conn.putheader("Cookie", cookie)
+        content_type = handler.headers.get("Content-Type")
+        if content_type:
+            conn.putheader("Content-Type", content_type)
+        if body:
+            conn.putheader("Content-Length", str(len(body)))
+        conn.endheaders(body if body else None)
+        response = conn.getresponse()
+        data = response.read()
+        handler.send_response(response.status)
+        for name, value in response.getheaders():
+            if name.lower() in ("connection", "transfer-encoding", "content-length", "content-encoding"):
+                continue
+            handler.send_header(name, value)
+        handler.send_header("Content-Length", str(len(data)))
+        handler.end_headers()
+        if handler.command != "HEAD":
+            handler.wfile.write(data)
+        return True
+    except (OSError, http.client.HTTPException, ValueError):
+        global _chat_proxy_last_warn
+        now = time.time()
+        if now - _chat_proxy_last_warn >= _CHAT_PROXY_WARN_EVERY:
+            _chat_proxy_last_warn = now
+            print("Filed sync: chat proxy to primary unreachable — serving chat locally "
+                  "(reads may lag, writes stay read-only)", flush=True)
+        return False
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+
 SESSION_CACHE = perf.TTLCache(3.0, limit=2048)
 ASSET_VERSION = "1.2.214"
 
@@ -12238,6 +12321,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_asset(asset_path, asset_types[asset_name], "v=" in (parsed.query or ""))
             return
+        if _is_chat_proxy_path(parsed.path) and proxy_chat_request(self):
+            return
         if parsed.path == "/chat" or parsed.path.startswith("/chat/"):
             self.handle_chat_get(parsed)
             return
@@ -13352,6 +13437,8 @@ class Handler(BaseHTTPRequestHandler):
         if EVENTS is not None and EVENTS.handle(self, parsed, "POST"):
             return
         if ARCADE is not None and ARCADE.handle(self, parsed, "POST"):
+            return
+        if _is_chat_proxy_path(parsed.path) and proxy_chat_request(self):
             return
         if parsed.path == "/vc" or parsed.path.startswith("/vc/"):
             self.handle_vc_post(parsed)

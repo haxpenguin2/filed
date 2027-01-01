@@ -1,3 +1,5 @@
+import email.message
+import io
 import json
 import sqlite3
 import tempfile
@@ -254,6 +256,132 @@ class SyncRoundTripTests(unittest.TestCase):
         self.assertTrue(standby.is_writer())
         standby.demote()
         self.assertFalse(standby.is_writer())
+
+
+class ChatProxyTests(unittest.TestCase):
+    """A sync standby forwards /chat and /vc traffic to the primary node."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        (base / "public").mkdir()
+        (base / "chat").mkdir()
+        make_chat_db(base / "chat" / "chat.sqlite3")
+        self.saved_sync = server.SYNC
+        self.requests = []
+        outer = self
+
+        class Primary(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.answer(b"")
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                self.answer(self.rfile.read(length))
+
+            def answer(self, body):
+                outer.requests.append((self.command, self.path, dict(self.headers), body))
+                payload = b"primary says hi"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Set-Cookie", "chat_session=rotated; Path=/")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *args):
+                pass
+
+        self.primary = ThreadingHTTPServer(("127.0.0.1", 0), Primary)
+        threading.Thread(target=self.primary.serve_forever, daemon=True).start()
+        self.addCleanup(self.primary.server_close)
+        self.url = "http://127.0.0.1:%d" % self.primary.server_port
+
+    def tearDown(self):
+        server.SYNC = self.saved_sync
+
+    def manager(self, role):
+        return filed_sync.SyncManager(
+            make_manager_config("node-self", role, "node-primary", self.url),
+            Path(self.tmp.name) / "public", Path(self.tmp.name) / "chat")
+
+    def stub(self, method, path, body=b""):
+        class Stub:
+            pass
+
+        stub = Stub()
+        stub.command = method
+        stub.path = path
+        stub.headers = email.message.Message()
+        stub.headers["Cookie"] = "chat_session=abc"
+        if body:
+            stub.headers["Content-Length"] = str(len(body))
+            stub.headers["Content-Type"] = "application/x-www-form-urlencoded"
+        stub.rfile = io.BytesIO(body)
+        stub.status = None
+        stub.sent = []
+        stub.wfile = io.BytesIO()
+        stub.send_response = lambda status: setattr(stub, "status", status)
+        stub.send_header = lambda name, value: stub.sent.append((name, value))
+        stub.end_headers = lambda: None
+        return stub
+
+    def test_path_matching(self):
+        self.assertTrue(server._is_chat_proxy_path("/chat"))
+        self.assertTrue(server._is_chat_proxy_path("/chat/send"))
+        self.assertTrue(server._is_chat_proxy_path("/vc/api/state"))
+        self.assertFalse(server._is_chat_proxy_path("/chatfoo"))
+        self.assertFalse(server._is_chat_proxy_path("/"))
+
+    def test_standby_forwards_chat_writes_to_primary(self):
+        server.SYNC = self.manager("standby")
+        stub = self.stub("POST", "/chat/typing?path=chat%2Fchat.txt", b"csrf=x&typing=1")
+        self.assertTrue(server.proxy_chat_request(stub))
+        self.assertEqual(stub.status, 200)
+        self.assertEqual(stub.wfile.getvalue(), b"primary says hi")
+        self.assertIn(("Set-Cookie", "chat_session=rotated; Path=/"), stub.sent)
+        method, path, headers, body = self.requests[0]
+        self.assertEqual((method, path), ("POST", "/chat/typing?path=chat%2Fchat.txt"))
+        self.assertEqual(body, b"csrf=x&typing=1")
+        self.assertEqual(headers["Cookie"], "chat_session=abc")
+        self.assertEqual(headers["Content-Type"], "application/x-www-form-urlencoded")
+
+    def test_standby_forwards_chat_reads_to_primary(self):
+        server.SYNC = self.manager("standby")
+        stub = self.stub("GET", "/chat/api?cursor=db%3A20321")
+        self.assertTrue(server.proxy_chat_request(stub))
+        self.assertEqual(self.requests[0][:2], ("GET", "/chat/api?cursor=db%3A20321"))
+        self.assertEqual(self.requests[0][2]["Cookie"], "chat_session=abc")
+
+    def test_primary_and_unconfigured_never_proxy(self):
+        server.SYNC = None
+        self.assertFalse(server.proxy_chat_request(self.stub("GET", "/chat")))
+        server.SYNC = self.manager("primary")
+        self.assertFalse(server.proxy_chat_request(self.stub("GET", "/chat")))
+        self.assertEqual(self.requests, [])
+
+    def test_promoted_standby_serves_chat_itself(self):
+        # own chat root: promote() persists role.json and must not leak into
+        # the state dir shared by the other tests in this class
+        other_chat = Path(self.tmp.name) / "chat2"
+        other_chat.mkdir()
+        make_chat_db(other_chat / "chat.sqlite3")
+        standby = filed_sync.SyncManager(
+            make_manager_config("node-self", "standby", "node-primary", self.url),
+            Path(self.tmp.name) / "public", other_chat)
+        standby.promote()
+        server.SYNC = standby
+        self.assertFalse(server.proxy_chat_request(self.stub("GET", "/chat")))
+        self.assertEqual(self.requests, [])
+
+    def test_unreachable_primary_falls_back_to_local(self):
+        dead = filed_sync.SyncManager(
+            make_manager_config("node-standby", "standby", "node-primary", "http://127.0.0.1:1"),
+            Path(self.tmp.name) / "public", Path(self.tmp.name) / "chat")
+        server.SYNC = dead
+        self.assertFalse(server.proxy_chat_request(self.stub("GET", "/chat")))
+        self.assertEqual(self.requests, [])
 
 
 class SyncIntegrationTests(unittest.TestCase):

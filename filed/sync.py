@@ -215,6 +215,16 @@ class SyncManager:
         """Chat writes are allowed on the primary and on a promoted standby."""
         return self.config["role"] == "primary" or self.promoted
 
+    @property
+    def primary_url(self):
+        """Base URL this standby forwards chat traffic to, or None when this
+        node serves chat itself (primary role, or a promoted standby)."""
+        if self.config["role"] != "standby" or self.promoted:
+            return None
+        for peer in self.config["peers"]:
+            return peer["url"]
+        return None
+
     def promote(self):
         if not self.promoted:
             self.promoted = True
