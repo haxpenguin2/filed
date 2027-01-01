@@ -15,6 +15,9 @@ files"). This module is the missing piece:
   INSERT OR IGNORE by primary key, so neither side ever loses history.
 - Chat-side files (voice recordings, avatars, uploads under CHAT_ROOT) sync by
   the same manifest protocol, excluding the database itself.
+- Static site assets (SITE_ROOT: favicon, game manifests) sync by the same
+  manifest protocol when a site directory is configured, so every node serves
+  identical branding and site files.
 
 Requests are signed with the same HMAC scheme as filed.cluster, replay-
 protected by timestamp and nonce, and only ever go to configured peers.
@@ -59,6 +62,7 @@ MERGE_TABLES = (
 NODE_ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 SCOPE_FILES = "files"
 SCOPE_CHATFILES = "chatfiles"
+SCOPE_SITE = "site"
 
 
 class SyncConfigError(ValueError):
@@ -155,12 +159,13 @@ def load_config(path):
 class SyncManager:
     """Keeps portal files and the chat database identical across Filed nodes."""
 
-    def __init__(self, config, files_root, chat_root, opener=None, clock=None):
+    def __init__(self, config, files_root, chat_root, site_root=None, opener=None, clock=None):
         if not config or not config.get("enabled"):
             raise ValueError("SyncManager requires an enabled config")
         self.config = config
         self.files_root = Path(files_root).resolve()
         self.chat_root = Path(chat_root).resolve()
+        self.site_root = Path(site_root).resolve() if site_root else None
         self.chat_db = self.chat_root / "chat.sqlite3"
         self.state_dir = self.chat_root.parent / ".filed-sync"
         self.opener = opener or __import__("urllib.request", fromlist=["urlopen"]).urlopen
@@ -169,8 +174,8 @@ class SyncManager:
         self.stop_event = threading.Event()
         self.threads = []
         self.replay = {}
-        self.local = {SCOPE_FILES: {}, SCOPE_CHATFILES: {}}
-        self.tombstones = {SCOPE_FILES: {}, SCOPE_CHATFILES: {}}
+        self.local = {scope: {} for scope in self.scopes}
+        self.tombstones = {scope: {} for scope in self.scopes}
         self.peers = {}
         for peer in config["peers"]:
             self.peers[peer["id"]] = {"url": peer["url"], "manifest": {}, "tombstones": {},
@@ -179,25 +184,40 @@ class SyncManager:
         self.last_error = ""
         self._load_state()
 
+    @property
+    def scopes(self):
+        """Sync scopes this node runs: portal files and chat files, plus site
+        assets when a site directory is configured."""
+        if self.site_root is not None:
+            return (SCOPE_FILES, SCOPE_CHATFILES, SCOPE_SITE)
+        return (SCOPE_FILES, SCOPE_CHATFILES)
+
+    def _scope_root(self, scope):
+        if scope == SCOPE_FILES:
+            return self.files_root
+        if scope == SCOPE_CHATFILES:
+            return self.chat_root
+        return self.site_root
+
     def _load_state(self):
         self.state_dir.mkdir(parents=True, exist_ok=True)
         try:
             data = json.loads((self.state_dir / "tombstones.json").read_text(encoding="utf-8"))
-            for scope in (SCOPE_FILES, SCOPE_CHATFILES):
+            for scope in self.scopes:
                 self.tombstones[scope] = {str(k): int(v) for k, v in data.get(scope, {}).items()}
             self.promoted = bool(json.loads((self.state_dir / "role.json").read_text(encoding="utf-8")).get("promoted"))
         except (OSError, ValueError):
             pass
         try:
             manifests = json.loads((self.state_dir / "manifests.json").read_text(encoding="utf-8"))
-            for scope in (SCOPE_FILES, SCOPE_CHATFILES):
+            for scope in self.scopes:
                 self.local[scope] = {str(k): [int(v[0]), int(v[1])] for k, v in manifests.get(scope, {}).items()}
         except (OSError, ValueError, KeyError, TypeError):
             pass
 
     def _save_state(self):
         self.state_dir.mkdir(parents=True, exist_ok=True)
-        data = {scope: self.tombstones[scope] for scope in (SCOPE_FILES, SCOPE_CHATFILES)}
+        data = {scope: self.tombstones[scope] for scope in self.scopes}
         tmp = self.state_dir / "tombstones.json.tmp"
         tmp.write_text(json.dumps(data), encoding="utf-8")
         os.replace(tmp, self.state_dir / "tombstones.json")
@@ -207,7 +227,7 @@ class SyncManager:
         # The last-seen manifests let a restarted node tombstone files it lost
         # while it was down; without them the first scan sees an empty history.
         tmp = self.state_dir / "manifests.json.tmp"
-        tmp.write_text(json.dumps({scope: self.local[scope] for scope in (SCOPE_FILES, SCOPE_CHATFILES)}),
+        tmp.write_text(json.dumps({scope: self.local[scope] for scope in self.scopes}),
                        encoding="utf-8")
         os.replace(tmp, self.state_dir / "manifests.json")
 
@@ -299,7 +319,7 @@ class SyncManager:
     # -- manifests -----------------------------------------------------------
 
     def _scan(self, scope):
-        root = self.files_root if scope == SCOPE_FILES else self.chat_root
+        root = self._scope_root(scope)
         manifest = {}
         for path in root.rglob("*"):
             rel = path.relative_to(root).as_posix()
@@ -330,7 +350,7 @@ class SyncManager:
 
     def _prune_tombstones(self):
         cutoff = int(self.clock() * 1_000_000_000) - TOMBSTONE_SECONDS * 1_000_000_000
-        for scope in (SCOPE_FILES, SCOPE_CHATFILES):
+        for scope in self.scopes:
             for rel in [k for k, ts in self.tombstones[scope].items() if ts < cutoff]:
                 del self.tombstones[scope][rel]
 
@@ -338,7 +358,7 @@ class SyncManager:
         from urllib.parse import parse_qs
         values = parse_qs(str(query or ""))
         scope = (values.get("scope") or [""])[0]
-        if scope not in (SCOPE_FILES, SCOPE_CHATFILES):
+        if scope not in self.scopes:
             raise SyncConfigError("Unknown sync scope")
         return scope
 
@@ -405,9 +425,9 @@ class SyncManager:
         if path.startswith(SYNC_PREFIX):
             remainder = unquote(path[len(SYNC_PREFIX):])
             scope, _, rel = remainder.partition("/")
-            if scope in (SCOPE_FILES, SCOPE_CHATFILES) and rel:
+            if scope in self.scopes and rel:
                 rel = self._safe_rel(rel)
-                root = self.files_root if scope == SCOPE_FILES else self.chat_root
+                root = self._scope_root(scope)
                 src = root / rel
                 info = src.lstat()
                 if not src.is_file() or info.st_size > self.config["max_file_bytes"]:
@@ -437,7 +457,7 @@ class SyncManager:
             payload = json.loads(body.decode("utf-8"))
             scope = payload.get("scope")
             tombstones = payload.get("tombstones")
-            if scope not in (SCOPE_FILES, SCOPE_CHATFILES) or not isinstance(tombstones, dict):
+            if scope not in self.scopes or not isinstance(tombstones, dict):
                 raise SyncConfigError("Invalid tombstone payload")
             with self.lock:
                 for rel, stamp in tombstones.items():
@@ -454,7 +474,7 @@ class SyncManager:
         remainder = unquote(path[len(SYNC_PREFIX):])
         scope, _, rel = remainder.partition("/")
         is_chat = path == SYNC_PREFIX + "chat"
-        if not is_chat and scope not in (SCOPE_FILES, SCOPE_CHATFILES):
+        if not is_chat and scope not in self.scopes:
             raise SyncConfigError("Unknown sync endpoint")
         try:
             size = int(headers.get("X-Filed-Sync-Size", "-1"))
@@ -638,7 +658,7 @@ class SyncManager:
     def finalize_upload(self, scope, rel, tmp_path, size, mtime_ns):
         """Verify and atomically install a file uploaded by a peer."""
         rel = self._safe_rel(rel)
-        root = self.files_root if scope == SCOPE_FILES else self.chat_root
+        root = self._scope_root(scope)
         dest = root / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists() and (dest.is_symlink() or not dest.is_file()):
@@ -665,8 +685,7 @@ class SyncManager:
         peer = self.peers.get(peer_id)
         if peer is None:
             raise SyncConfigError("Unknown peer")
-        for scope in (SCOPE_FILES, SCOPE_CHATFILES):
-            root = self.files_root if scope == SCOPE_FILES else self.chat_root
+        for scope in self.scopes:
             self._record_deletions(scope, self._scan(scope))
             raw = self._fetch(peer_id, SYNC_PREFIX + "manifest?scope=" + scope)
             peer_manifest = json.loads(raw.decode("utf-8")).get("files", {})
@@ -694,7 +713,7 @@ class SyncManager:
             deleted = set()
             for rel, who in deletes:
                 deleted.add(rel)
-                target = (self.files_root if scope == SCOPE_FILES else self.chat_root) / rel
+                target = self._scope_root(scope) / rel
                 try:
                     target.unlink()
                 except FileNotFoundError:
@@ -732,7 +751,7 @@ class SyncManager:
         self.last_error = ""
 
     def _download_one(self, peer_id, scope, rel, size, mtime_ns):
-        root = self.files_root if scope == SCOPE_FILES else self.chat_root
+        root = self._scope_root(scope)
         dest = root / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists() and (dest.is_symlink() or not dest.is_file()):
@@ -751,7 +770,7 @@ class SyncManager:
                 pass
 
     def _upload_one(self, peer_id, scope, rel):
-        root = self.files_root if scope == SCOPE_FILES else self.chat_root
+        root = self._scope_root(scope)
         src = root / rel
         try:
             info = src.lstat()

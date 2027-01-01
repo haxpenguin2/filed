@@ -23266,7 +23266,7 @@ def setup_sync():
         if config is None:
             SYNC = None
             return
-        SYNC = filed_sync.SyncManager(config, ROOT, CHAT_ROOT)
+        SYNC = filed_sync.SyncManager(config, ROOT, CHAT_ROOT, SITE_ROOT)
         print("Filed sync node %s (role %s): %d peer(s), chat writes %s" % (
             config["node_id"], config["role"], len(config["peers"]),
             "allowed" if SYNC.is_writer() else "standby (read-only)"))

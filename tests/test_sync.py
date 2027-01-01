@@ -95,6 +95,7 @@ class SyncServerHarness:
         for name in ("a", "b"):
             (self.base / name / "public").mkdir(parents=True)
             (self.base / name / "chat").mkdir(parents=True)
+            (self.base / name / "site").mkdir(parents=True)
             make_chat_db(self.base / name / "chat" / "chat.sqlite3")
         self.servers = []
         self.managers = {}
@@ -107,10 +108,10 @@ class SyncServerHarness:
             ports[name] = server_obj.server_port
         self.managers["a"] = filed_sync.SyncManager(
             make_manager_config("node-a", "primary", "node-b", "http://127.0.0.1:%d" % ports["b"]),
-            self.base / "a" / "public", self.base / "a" / "chat")
+            self.base / "a" / "public", self.base / "a" / "chat", self.base / "a" / "site")
         self.managers["b"] = filed_sync.SyncManager(
             make_manager_config("node-b", "standby", "node-a", "http://127.0.0.1:%d" % ports["a"]),
-            self.base / "b" / "public", self.base / "b" / "chat")
+            self.base / "b" / "public", self.base / "b" / "chat", self.base / "b" / "site")
         for manager in self.managers.values():
             for peer in manager.config["peers"]:
                 peer_id = peer["id"]
@@ -131,6 +132,9 @@ class SyncServerHarness:
 
     def chat(self, node):
         return self.base / node / "chat"
+
+    def site(self, node):
+        return self.base / node / "site"
 
 
 class _SyncRequestHandler(BaseHTTPRequestHandler):
@@ -209,6 +213,23 @@ class SyncRoundTripTests(unittest.TestCase):
         stamp = self.harness.files("b").joinpath("notes.txt").stat().st_mtime_ns
         self.harness.manager("b").round_peer("node-a")
         self.assertEqual(self.harness.files("b").joinpath("notes.txt").stat().st_mtime_ns, stamp)
+
+    def test_site_assets_sync_both_ways(self):
+        # favicon and site files live outside the public tree; they must reach
+        # every node so branding and site assets match everywhere
+        (self.harness.site("a") / "favicon.png").write_bytes(b"png-data")
+        (self.harness.site("a") / "games.json").write_text('{"games": []}')
+        self.harness.manager("b").round_peer("node-a")
+        self.assertEqual(self.harness.site("b").joinpath("favicon.png").read_bytes(), b"png-data")
+        self.assertEqual(self.harness.site("b").joinpath("games.json").read_text(), '{"games": []}')
+        self.harness.site("b").joinpath("extra.css").write_text("body{}")
+        self.harness.manager("a").round_peer("node-b")
+        self.assertEqual(self.harness.site("a").joinpath("extra.css").read_text(), "body{}")
+        # site deletes propagate like portal files
+        (self.harness.site("a") / "games.json").unlink()
+        self.harness.manager("a").round_peer("node-b")
+        self.harness.manager("b").round_peer("node-a")
+        self.assertFalse(self.harness.site("b").joinpath("games.json").exists())
 
     def test_deletes_propagate(self):
         # prime both nodes so the deletion is recorded against a known history
@@ -414,8 +435,10 @@ class SyncIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "files"
             chat = Path(temp) / "chat"
+            site = Path(temp) / "site"
             root.mkdir()
             chat.mkdir()
+            site.mkdir()
             config_path = Path(temp) / "sync.json"
             config_path.write_text(json.dumps({
                 "enabled": True,
@@ -424,19 +447,22 @@ class SyncIntegrationTests(unittest.TestCase):
                 "shared_secret": SECRET,
                 "peers": [{"id": "servernas", "url": "https://servernas.example.invalid"}],
             }), encoding="utf-8")
-            original = (server.SYNC_CONFIG_TEXT, server.ROOT, server.CHAT_ROOT,
+            original = (server.SYNC_CONFIG_TEXT, server.ROOT, server.CHAT_ROOT, server.SITE_ROOT,
                         server.SYNC, server.SYNC_ERROR)
             try:
                 server.SYNC_CONFIG_TEXT = str(config_path)
                 server.ROOT = root
                 server.CHAT_ROOT = chat
+                server.SITE_ROOT = site
                 server.SYNC = None
                 server.SYNC_ERROR = ""
                 server.setup_sync()
                 self.assertIsNotNone(server.SYNC)
                 self.assertFalse(server.SYNC.is_writer())
+                self.assertEqual(server.SYNC.site_root, site)
+                self.assertIn(filed_sync.SCOPE_SITE, server.SYNC.scopes)
             finally:
-                (server.SYNC_CONFIG_TEXT, server.ROOT, server.CHAT_ROOT,
+                (server.SYNC_CONFIG_TEXT, server.ROOT, server.CHAT_ROOT, server.SITE_ROOT,
                  server.SYNC, server.SYNC_ERROR) = original
 
     def test_setup_sync_with_invalid_config_disables_sync(self):
