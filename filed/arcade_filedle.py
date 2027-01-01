@@ -1,9 +1,12 @@
 """Filedle: the Filed wordle.  Each day's word is a 5-letter word someone texted in the Filed chat.
 
 The word for a day is picked once — the first time anyone opens the game that day — from the 5-letter
-words in the public chat transcript that were sent before that day began (Mountain Time).  The pick is
-truly random (``secrets``) and stored, so everybody gets the same word and nobody can steer it.  Words
-that were already a daily word in an earlier day are never picked again.
+words in the public chat transcript that were sent before that day began (Mountain Time).  Only real
+dictionary words (``arcade_filedle_words.txt``, from Open English WordNet) qualify, and guesses must be
+real dictionary words too.  When the chat has no real word for the day, the pick falls back to a random
+dictionary word and the game says so.  The pick is truly random (``secrets``) and stored, so everybody
+gets the same word and nobody can steer it.  Words that were already a daily word in an earlier day are
+never picked again.
 
 Every guess is judged by the server, like chess: the word never reaches the browser until the game is
 over, and a finished game cannot be replayed.  The game also keeps an archive of every daily word, who
@@ -33,6 +36,22 @@ RATE_WINDOW, RATE_LIMIT = 60.0, 300
 WORD_RE = re.compile(r"[A-Za-z]+")
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 COLORS = ("gray", "yellow", "green")
+WORDS_PATH = Path(__file__).with_name("arcade_filedle_words.txt")
+
+
+def load_words():
+    """The dictionary: 5-letter a-z words Filedle accepts as guesses and picks the daily word from."""
+    words = set()
+    for line in WORDS_PATH.read_text(encoding="utf-8").splitlines():
+        word = line.strip()
+        if len(word) == 5 and word.isascii() and word.isalpha() and word.islower():
+            words.add(word)
+    if not words:
+        raise OSError("Filedle word list is empty or unreadable: %s" % WORDS_PATH)
+    return frozenset(words)
+
+
+WORDS = load_words()
 
 
 class FiledleError(ValueError):
@@ -101,7 +120,11 @@ class Filedle:
                     day TEXT PRIMARY KEY,
                     word TEXT NOT NULL DEFAULT '',
                     attribution TEXT NOT NULL DEFAULT '',
+                    source TEXT NOT NULL DEFAULT 'chat',
                     picked_at INTEGER NOT NULL)""")
+                cols = {row[1] for row in db.execute("PRAGMA table_info(filedle_days)")}
+                if "source" not in cols:                       # table predates the source column
+                    db.execute("ALTER TABLE filedle_days ADD COLUMN source TEXT NOT NULL DEFAULT 'chat'")
                 db.execute("""CREATE TABLE IF NOT EXISTS filedle_guesses (
                     day TEXT NOT NULL,
                     user_id INTEGER NOT NULL,
@@ -153,8 +176,17 @@ class Filedle:
         return out
 
     def ensure_day(self, db, day):
-        """The day's row, picking the word the first time this day is seen.  Rest days get an empty word."""
+        """The day's row, picking the word the first time this day is seen.
+
+        The word is a real dictionary word: a 5-letter word someone texted in chat before the day
+        began, or — when the chat has no real word for the day — a random one from the dictionary
+        (source "fallback").  Rest days get an empty word."""
         row = db.execute("SELECT * FROM filedle_days WHERE day=?", (day,)).fetchone()
+        if row and str(row["word"] or "") and str(row["word"]) not in WORDS:
+            # picked by a build without the dictionary check: throw the day away and pick again
+            db.execute("DELETE FROM filedle_guesses WHERE day=?", (day,))
+            db.execute("DELETE FROM filedle_days WHERE day=?", (day,))
+            row = None
         if row:
             return row
         cutoff = midnight_ts(day)
@@ -168,13 +200,20 @@ class Filedle:
                 names = said.setdefault(word, [])
                 if name and name not in names:
                     names.append(name)
-                if stamp < cutoff:
+                if stamp < cutoff and word in WORDS:
                     candidates.add(word)
-        used = {r["word"] for r in db.execute("SELECT word FROM filedle_days WHERE word != ''")}
+        used = {str(r["word"]) for r in db.execute("SELECT word FROM filedle_days WHERE word != ''")}
         pool = sorted(candidates - used)
-        word = secrets.choice(pool) if pool else ""
-        db.execute("INSERT OR IGNORE INTO filedle_days(day, word, attribution, picked_at) VALUES(?,?,?,?)",
-                   (day, word, "\x1f".join(said.get(word, [])), int(time.time())))
+        if pool:
+            word, source = secrets.choice(pool), "chat"
+        else:
+            spare = sorted(WORDS - used)                       # nobody texted a real word: fall back
+            if spare:
+                word, source = secrets.choice(spare), "fallback"
+            else:
+                word, source = "", "rest"
+        db.execute("INSERT OR IGNORE INTO filedle_days(day, word, attribution, source, picked_at) VALUES(?,?,?,?,?)",
+                   (day, word, "\x1f".join(said.get(word, [])), source, int(time.time())))
         row = db.execute("SELECT * FROM filedle_days WHERE day=?", (day,)).fetchone()
         return row
 
@@ -232,6 +271,7 @@ class Filedle:
         else:
             status = "playing"
         data = {"ok": True, "day": day_row["day"], "status": status,
+                "source": str(day_row["source"] or "chat"),
                 "attribution": self.attribution_of(day_row),
                 "guesses": guesses, "me": {"guesses": len(mine), "solved": solved}}
         if status in ("won", "lost"):
@@ -326,6 +366,8 @@ class Filedle:
         word = text.strip().lower()
         if not re.fullmatch(r"[a-z]{5}", word):
             raise FiledleError("Guesses are 5 letters.")
+        if word not in WORDS:                                   # checked before anything is consumed
+            raise FiledleError("Not a word.")
         with self._lock, self._db() as db:
             day = today_key()
             day_row = self.ensure_day(db, day)
@@ -343,6 +385,7 @@ class Filedle:
             solved = word == answer
             data = {"ok": True, "n": n, "colors": guess_colors(answer, word),
                     "status": "won" if solved else ("lost" if n >= MAX_GUESSES else "playing"),
+                    "source": str(day_row["source"] or "chat"),
                     "attribution": self.attribution_of(day_row)}
             if solved or n >= MAX_GUESSES:
                 data["word"] = answer

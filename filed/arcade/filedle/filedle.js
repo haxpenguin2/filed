@@ -186,9 +186,9 @@
   function showReveal(d) {
     revealEl.hidden = false;
     revealEl.textContent = "";
-    var who = d.attribution && d.attribution.length
-      ? "texted in chat by " + d.attribution.join(", ")
-      : "";
+    var who = d.source === "fallback"
+      ? "no real words on Filed right now — picked from the dictionary"
+      : (d.attribution && d.attribution.length ? "texted in chat by " + d.attribution.join(", ") : "");
     revealEl.appendChild(h("div", { "class": "word", text: (d.word || "").toUpperCase() }));
     revealEl.appendChild(h("div", { "class": "who small", text: who }));
     var box = h("div", { "id": "results" });
@@ -245,7 +245,7 @@
         var main = h("tr", { "class": "dayrow" });
         main.appendChild(h("td", { text: day.day }));
         main.appendChild(h("td", { text: day.word.toUpperCase() + (day.solved ? " ✓" : "") }));
-        main.appendChild(h("td", { "class": "small", text: day.attribution.join(", ") }));
+        main.appendChild(h("td", { "class": "small", text: day.attribution.length ? day.attribution.join(", ") : "—" }));
         main.appendChild(h("td", { "class": "r", text: String(day.players) }));
         main.appendChild(h("td", { "class": "r", text: String(day.wins) }));
         main.addEventListener("click", function () {
@@ -312,7 +312,9 @@
 
   /* ---------- boot ---------- */
   function byline() {
-    bylineEl.textContent = state.attribution.length ? "today's word was texted by " + state.attribution.join(", ") : "";
+    bylineEl.textContent = state.source === "fallback"
+      ? "no real words on Filed right now — Filedle picked today's word from the dictionary"
+      : (state.attribution.length ? "today's word was texted by " + state.attribution.join(", ") : "");
   }
 
   function start() {
@@ -323,6 +325,7 @@
       state.day = d.day;
       state.status = d.status;
       state.attribution = d.attribution || [];
+      state.source = d.source || "chat";
       state.guesses = d.guesses || [];
       if (d.word) state.word = d.word;
       byline();

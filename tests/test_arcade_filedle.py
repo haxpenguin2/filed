@@ -85,16 +85,32 @@ class GameTests(unittest.TestCase):
         self.host.say("dan", "hello")                         # later messages cannot change today's word
         self.assertEqual(self.ok(7, "today")["attribution"], first["attribution"])
 
-    def test_rest_day_when_nothing_was_texted(self):
-        rest = self.ok(7, "today")
+    def test_fallback_word_when_chat_has_no_real_words(self):
+        self.host.say("alice", "xyzzy qwrkz")                     # five-letter words that aren't real ones don't count
+        day = self.ok(7, "today")
+        self.assertEqual((day["status"], day["source"], day["attribution"]), ("playing", "fallback", []))
+        with self.game._db() as db:
+            word = str(self.game.ensure_day(db, self.clock["day"])["word"])
+        self.assertIn(word, filedle_mod.WORDS)
+        self.assertEqual(self.call(7, "guess", "POST", {"word": "crane" if word != "crane" else "pound"})[0], 200)
+
+    def test_rest_day_when_the_dictionary_is_exhausted(self):
+        self.host.say("alice", "apple")
+        self.assertEqual(self.ok(7, "today")["status"], "playing")
+        with mock.patch.object(filedle_mod, "WORDS", frozenset({"apple"})):
+            self.clock["day"] = "2027-01-01"
+            rest = self.ok(7, "today")
         self.assertEqual(rest["status"], "rest")
-        self.assertEqual(self.call(7, "guess", "POST", {"word": "hello"})[0], 409)
+        self.assertEqual(self.call(7, "guess", "POST", {"word": "apple"})[0], 409)
 
     def test_a_word_is_never_a_daily_word_twice(self):
         self.host.say("alice", "apple")
         self.assertEqual(self.ok(7, "today")["attribution"], ["alice"])
-        self.clock["day"] = "2027-01-01"                      # tomorrow brings no new five-letter words
-        self.assertEqual(self.ok(7, "today")["status"], "rest")
+        self.clock["day"] = "2027-01-01"                      # tomorrow brings no new real words
+        tomorrow = self.ok(7, "today")
+        self.assertEqual(tomorrow["source"], "fallback")       # so the dictionary lends one instead
+        with self.game._db() as db:
+            self.assertNotEqual(str(self.game.ensure_day(db, "2027-01-01")["word"]), "apple")
 
     def test_guessing_flow(self):
         self.host.say("alice", "brave heart speaks softly around gentle words here")
@@ -155,6 +171,24 @@ class GameTests(unittest.TestCase):
         self.assertEqual([r["guesses"] for r in log["results"]], [1, 2])
         self.assertEqual(self.call(9, "day", query={"id": "nope"})[0], 400)
         self.assertEqual(self.call(9, "day", query={"id": "2020-01-01"})[0], 404)
+
+    def test_not_a_word_guess_is_rejected_and_free(self):
+        self.host.say("alice", "brave heart")
+        self.answer()
+        status, payload = self.call(7, "guess", "POST", {"word": "qwert"})
+        self.assertEqual((status, payload.get("error")), (400, "Not a word."))
+        again = self.ok(7, "today")
+        self.assertEqual((again["guesses"], again["me"]["guesses"]), ([], 0))
+
+    def test_a_stored_word_outside_the_dictionary_is_repicked(self):
+        with self.game._db() as db:
+            db.execute("INSERT INTO filedle_days(day, word, attribution, source, picked_at) VALUES(?,?,?,?,?)",
+                       ("2026-12-31", "zorgx", "alice", "chat", 1))
+            db.execute("INSERT INTO filedle_guesses(day, user_id, n, word) VALUES(?,?,?,?)",
+                       ("2026-12-31", 7, 1, "crane"))
+        self.host.say("alice", "brave heart")
+        day = self.ok(7, "today")
+        self.assertEqual((day["source"], day["attribution"], day["guesses"]), ("chat", ["alice"], []))
 
     def test_bad_actions_and_methods(self):
         self.assertEqual(self.call(7, "nothing")[0], 404)
