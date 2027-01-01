@@ -53,26 +53,31 @@
   // ---- generator -------------------------------------------------------------------
   function fullGrid() {
     var grid = new Array(81).fill(0);
-    function rec(i) {
-      if (i === 81) return true;
-      if (grid[i]) return rec(i + 1);
-      var m = availMask(grid, i);
-      while (m) {
-        var d = bitIndexOf(m); m &= m - 1;
-        grid[i] = d + 1;
-        if (rec(i + 1)) return true;
-        grid[i] = 0;
+    function rec() {
+      var best = -1, bestMask = 0, fewest = 10;
+      for (var i = 0; i < 81; i++) {
+        if (grid[i]) continue;
+        var m = availMask(grid, i), c = popcount(m);
+        if (c < fewest) { fewest = c; best = i; bestMask = m; if (c === 1) break; }
+      }
+      if (best === -1) return true;                 // grid complete
+      if (!fewest) return false;                    // a cell has no candidates left: dead end
+      var order = shuffle(range(9));                // random digit order, so every grid comes out different
+      for (var q = 0; q < 9; q++) {
+        var d = order[q] + 1;
+        if (!(bestMask & (1 << (d - 1)))) continue;
+        grid[best] = d;
+        if (rec()) return true;
+        grid[best] = 0;
       }
       return false;
     }
-    rec(0);
+    rec();
     return grid;
   }
 
-  function makePuzzle(level) {
-    var solution = fullGrid();
+  function digPuzzle(solution, target) {
     var grid = solution.slice();
-    var target = TARGET_CLUES[level] || TARGET_CLUES.medium;
     var order = shuffle(range(81));
     var clues = 81;
     for (var k = 0; k < order.length && clues > target; k++) {
@@ -81,7 +86,19 @@
       if (countSolutions(grid, 2) === 1) clues--;
       else grid[i] = keep;
     }
-    return { solution: solution, grid: grid };
+    return { grid: grid, clues: clues };
+  }
+
+  function makePuzzle(level) {
+    var solution = fullGrid();
+    var target = TARGET_CLUES[level] || TARGET_CLUES.medium;
+    var best = digPuzzle(solution, target);
+    // a random dig order usually cannot reach the clue target; dig again and keep the sparsest grid
+    for (var attempt = 1; attempt < 6 && best.clues > target; attempt++) {
+      var again = digPuzzle(solution, target);
+      if (again.clues < best.clues) best = again;
+    }
+    return { solution: solution, grid: best.grid };
   }
 
   function range(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }

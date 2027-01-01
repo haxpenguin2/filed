@@ -1,5 +1,5 @@
 {
-  "rev": 1,
+  "rev": 2,
   "title": "Sudoku",
   "description": "Fill the grid so every row, column and box holds 1-9. Notes, hints, undo and four difficulties, with puzzles that always have exactly one solution.",
   "entry": "index.html",
