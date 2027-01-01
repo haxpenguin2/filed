@@ -671,6 +671,13 @@ def proxy_chat_request(handler):
             conn.putheader("Content-Length", str(len(body)))
         conn.endheaders(body if body else None)
         response = conn.getresponse()
+        if response.status in (502, 503, 504):
+            # The primary's own edge (e.g. the tailscale funnel in front of a
+            # stopped Filed) answers gateway failures itself. Treat them like
+            # an unreachable primary and serve chat locally instead of copying
+            # the error into the browser.
+            response.read()
+            raise http.client.HTTPException("primary gateway error %s" % response.status)
         data = response.read()
         handler.send_response(response.status)
         for name, value in response.getheaders():

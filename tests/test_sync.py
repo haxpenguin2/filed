@@ -282,6 +282,11 @@ class ChatProxyTests(unittest.TestCase):
 
             def answer(self, body):
                 outer.requests.append((self.command, self.path, dict(self.headers), body))
+                if self.path.startswith("/fail502"):
+                    self.send_response(502)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 payload = b"primary says hi"
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain")
@@ -382,6 +387,16 @@ class ChatProxyTests(unittest.TestCase):
         server.SYNC = dead
         self.assertFalse(server.proxy_chat_request(self.stub("GET", "/chat")))
         self.assertEqual(self.requests, [])
+
+    def test_gateway_error_from_primary_falls_back_to_local(self):
+        # The tailscale funnel in front of a stopped primary answers 502
+        # itself; the proxy must fall back to local chat instead of copying
+        # the gateway error into the browser.
+        server.SYNC = self.manager("standby")
+        stub = self.stub("GET", "/fail502")
+        self.assertFalse(server.proxy_chat_request(stub))
+        self.assertIsNone(stub.status)
+        self.assertEqual(stub.wfile.getvalue(), b"")
 
 
 class SyncIntegrationTests(unittest.TestCase):
