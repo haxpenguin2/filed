@@ -47,6 +47,7 @@ Games that Filed ships are installed once on the first start after an upgrade. D
 | `allow_remote` | optional HTTPS origins the game may load things from, e.g. `["https://fonts.googleapis.com"]`. Default: none, so games run fully from Filed |
 | `save_data` | keep the game's `localStorage` (high scores, settings) per account, default true |
 | `chess` | optional. `true` lets the game use the online chess match server (see "Online chess"). Default false |
+| `filedle` | optional. `true` lets the game use the Filedle daily-word server (see "Filedle"). Default false |
 | `score` | optional. Makes the game report scores to the leaderboard shown under the game. See "Scores" below |
 | `enabled` | `false` hides the game without deleting it |
 
@@ -159,6 +160,27 @@ available in games against the computer, and in finished games against people ("
 against a person. It is Filed's own small engine, not Stockfish: roughly club strength, so treat its verdicts as a guide.
 
 Piece graphics: the "cburnett" set from lichess (GPL-2.0-or-later, see `games/arcade/chess/LICENSE`).
+
+## Filedle
+
+`games/arcade/filedle` is Filed's own Wordle, with `"filedle": true` in its `game.json` (the flag is what lets a game page call the
+server; others get a 404). Each day's word is a 5-letter word **someone texted in the Filed chat**: the first time anyone opens the
+game that day (Mountain Time), the server scans the whole public transcript for messages sent before that day began, picks one of the
+5-letter words with `secrets`, and stores it (`filedle_days` in the chat database) — so everybody gets the same word, nobody can
+steer the pick, and a word that was already a daily word is never picked again. A day with no new candidate words is a rest day
+(empty word, "nobody texted a new one").
+
+Guesses are judged by the server (`filed/arcade_filedle.py`), like chess: the word never reaches the browser until the game is over,
+guesses must be 5 letters, one win per day, six guesses max (`filedle_guesses`). The game page also shows who texted the day's word,
+an archive of every past daily word, and per-day results ("how everyone did"), plus personal stats.
+
+The game page talks to the server through its signed play address:
+
+* `GET  /arcade/play/<token>/filedle/__filedle/today` - day, status, my guesses with colours, attribution; `word` only once won/lost
+* `GET  /arcade/play/<token>/filedle/__filedle/archive` - every past daily word, who texted it, players and wins
+* `GET  /arcade/play/<token>/filedle/__filedle/day?id=<YYYY-MM-DD>` - one day's per-player results
+* `GET  /arcade/play/<token>/filedle/__filedle/stats` - personal played/wins/streak/guess distribution
+* `POST /arcade/play/<token>/filedle/__filedle/guess` (`word`)
 
 ## Duel pings
 

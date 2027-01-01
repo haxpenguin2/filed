@@ -1,0 +1,81 @@
+/* Filedle uses Filed's own look: the viewer's account theme arrives as :root variables from __theme.css
+   (loaded first by the arcade shim); every colour falls back to Filed's default theme. */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; border-radius: 0; }
+html, body { margin: 0; background: var(--theme-page-bg, #111111); color: var(--theme-text, #dddddd); font-family: Arial, Helvetica, sans-serif; font-size: 14px; }
+body { padding: 10px 12px; }
+::selection { background: var(--theme-selection-bg, #2c3e63); color: var(--theme-selection-text, #ffffff); }
+a { color: var(--theme-link, #9bbcff); text-decoration: none; cursor: pointer; }
+a:hover { color: var(--theme-link-hover, #c5d8ff); text-decoration: underline; }
+h1 { font-size: 20px; font-weight: normal; letter-spacing: 2px; margin: 0; }
+h2 { font-size: 13px; font-weight: normal; color: var(--theme-muted, #888888); border-bottom: 1px solid var(--theme-subtle-border, #333333); padding: 0 0 5px; margin: 18px 0 8px; }
+.small { color: var(--theme-muted, #888888); font-size: 12px; }
+#wrap { max-width: 520px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--theme-subtle-border, #333333); padding-bottom: 8px; margin-bottom: 8px; }
+#msg { margin: 6px 0; color: var(--theme-error, #ff9999); min-height: 1em; }
+#msg.good { color: var(--theme-success, #a8dfa8); }
+
+/* ---- board ---- */
+#board { display: grid; grid-template-rows: repeat(6, 1fr); gap: 5px; width: min(340px, 92vw); margin: 10px auto; }
+.row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.tile { width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: bold; text-transform: uppercase; user-select: none;
+  border: 2px solid var(--theme-border, #3a3a3a); background: var(--theme-panel-bg, #181818); color: var(--theme-text, #dddddd);
+  transition: transform 0.3s; }
+.tile.filled { border-color: var(--theme-muted, #6b6c6d); animation: pop 0.1s; }
+.tile.green { background: #6aaa64; border-color: #6aaa64; color: #fff; }
+.tile.yellow { background: #c9b455; border-color: #c9b455; color: #fff; }
+.tile.gray { background: #787c7e; border-color: #787c7e; color: #fff; }
+.tile.reveal { animation: flip 0.5s; }
+@keyframes pop { 50% { transform: scale(1.1); } }
+@keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+.shake { animation: shake 0.4s; }
+@keyframes shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+
+/* ---- reveal ---- */
+#reveal { margin: 8px auto; max-width: 460px; text-align: center; }
+#reveal .word { font-size: 22px; letter-spacing: 6px; font-weight: bold; text-transform: uppercase; color: var(--theme-success, #a8dfa8); }
+#reveal .who { margin-top: 4px; }
+#results { margin: 10px auto 0; max-width: 460px; text-align: left; }
+#results table { width: 100%; border-collapse: collapse; }
+#results th { color: var(--theme-muted, #888888); text-align: left; font-size: 12px; font-weight: normal; border-bottom: 1px solid var(--theme-subtle-border, #444444); padding: 5px 6px; }
+#results td { border-bottom: 1px solid var(--theme-divider, #292929); padding: 6px; }
+#results td.r, #results th.r { text-align: right; }
+
+/* ---- keyboard ---- */
+#keyboard { margin: 12px auto 4px; width: min(500px, 98vw); }
+.krow { display: flex; gap: 5px; justify-content: center; margin-bottom: 6px; }
+.key { flex: 1; max-width: 44px; min-width: 0; height: 48px; border: 1px solid var(--theme-border, #555555);
+  background: var(--theme-panel-bg, #2a2a2a); color: var(--theme-text, #dddddd); font: inherit; font-size: 13px;
+  text-transform: uppercase; cursor: pointer; padding: 0; }
+.key.wide { max-width: 74px; flex: 1.6; font-size: 11px; }
+.key.green { background: #6aaa64; border-color: #6aaa64; color: #fff; }
+.key.yellow { background: #c9b455; border-color: #c9b455; color: #fff; }
+.key.gray { background: #787c7e; border-color: #787c7e; color: #fff; }
+.key:active { transform: scale(0.95); }
+
+/* ---- tabs ---- */
+#tabs { display: flex; gap: 8px; justify-content: center; margin: 16px 0 8px; border-top: 1px solid var(--theme-subtle-border, #333333); padding-top: 10px; }
+#tabs button { background: none; border: 1px solid var(--theme-border, #555555); color: var(--theme-text, #dddddd); padding: 5px 14px; font: inherit; cursor: pointer; }
+#tabs button.on { background: var(--theme-panel-bg, #2a2a2a); border-color: var(--theme-accent, #8db8ff); color: var(--theme-accent, #8db8ff); }
+section table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+section th { color: var(--theme-muted, #888888); text-align: left; font-size: 12px; font-weight: normal; border-bottom: 1px solid var(--theme-subtle-border, #444444); padding: 5px 6px; }
+section td { border-bottom: 1px solid var(--theme-divider, #292929); padding: 6px; }
+section td.r, section th.r { text-align: right; }
+.dayrow { cursor: pointer; }
+.dayrow:hover td { background: var(--theme-panel-bg, #1c1c1c); }
+.daydetail td { background: var(--theme-page-bg, #141414); }
+.statgrid { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 10px 0; }
+.stat { border: 1px solid var(--theme-border, #444444); padding: 8px 14px; text-align: center; min-width: 74px; }
+.stat b { display: block; font-size: 20px; }
+.stat span { font-size: 11px; color: var(--theme-muted, #888888); }
+.distrow { display: flex; gap: 5px; align-items: center; margin: 3px 0; font-size: 12px; }
+.distrow .bar { height: 14px; background: #6aaa64; min-width: 2px; }
+.distrow.failed .bar { background: #787c7e; }
+
+/* ---- intro ---- */
+#intro { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#intro-box { background: var(--theme-panel-bg, #1c1c1c); border: 1px solid var(--theme-border, #555555); max-width: 420px; padding: 16px 18px; }
+#intro-box h2 { margin-top: 0; }
+#intro-box p { margin: 8px 0; line-height: 1.45; }
+#intro-ok { margin-top: 6px; background: var(--theme-panel-bg, #2a2a2a); border: 1px solid var(--theme-accent, #8db8ff); color: var(--theme-text, #dddddd); padding: 6px 18px; font: inherit; cursor: pointer; }

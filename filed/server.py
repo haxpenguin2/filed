@@ -23194,6 +23194,10 @@ class ArcadeHost:
     def db(self):
         return chat_db()
 
+    def chat_log(self):
+        """The canonical public chat transcript (the Filedle word pool)."""
+        return CHAT_LOG_PATH
+
     def top_bar(self, path_html):
         return top_bar(path_html)
 

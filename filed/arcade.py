@@ -15,6 +15,7 @@ Routes (all need a Filed account):
     GET  /arcade/play/<token>/<id>/<file> the game's files (signed token, so no cookies are needed)
     POST /arcade/play/<token>/<id>/__save the game's localStorage, saved per account
     GET/POST /arcade/play/<token>/<id>/__chess/<action>  online chess matches (only for games with "chess": true)
+    GET/POST /arcade/play/<token>/<id>/__filedle/<action>  Filedle daily chat-word game (only for "filedle": true)
     GET /arcade/play/<token>/<id>/__theme.css   the viewer's account theme colours as :root variables
     POST /arcade/<id>/score               a score reported by the game page (JSON)
     POST /arcade/records/reset             reset one player's score record (root only)
@@ -39,6 +40,7 @@ from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 
 from .arcade_chess import ChessMatches
 from .arcade_draw import DrawRooms
+from .arcade_filedle import Filedle
 from .arcade_scores import ArcadeScores, clean_score_config, format_value
 from .arcade_controls import ARCADE_CONTROLS, PAUSE_SHIM
 
@@ -159,6 +161,7 @@ def read_game_config(folder):
         "allow_remote": remote, "enabled": raw.get("enabled", True) is not False,
         "save_data": raw.get("save_data", True) is not False, "score": clean_score_config(raw.get("score")),
         "chess": raw.get("chess") is True, "draw": raw.get("draw") is True,
+        "filedle": raw.get("filedle") is True,
     }
 
 
@@ -259,6 +262,7 @@ class ArcadeManager:
         self.scores = ArcadeScores(self)
         self.chess = ChessMatches(self)
         self.draw = DrawRooms(self.chess.names)
+        self.filedle = Filedle(self)
 
     # ---- folders and seeding ---------------------------------------------------------
     @property
@@ -799,6 +803,8 @@ class ArcadeManager:
             return self._play_theme(handler, uid, method)
         if relative.startswith("__chess/"):
             return self._play_chess(handler, uid, item, relative[len("__chess/"):], method)
+        if relative.startswith("__filedle/"):
+            return self._play_filedle(handler, uid, item, relative[len("__filedle/"):], method)
         if relative.startswith("__draw/") and item.get("draw") and method == "POST":
             try:
                 body = json.loads(handler.read_body(16384).decode("utf-8") or "{}")
@@ -897,6 +903,23 @@ class ArcadeManager:
             except (ValueError, UnicodeDecodeError):
                 body = {}
         status, payload = self.chess.api(uid, action, method, query, body)
+        handler.send_bytes(json.dumps(payload, separators=(",", ":")).encode("utf-8"), "application/json; charset=utf-8",
+                           status=status, headers=[("Cache-Control", "no-store"), ("Access-Control-Allow-Origin", "*")])
+        return True
+
+    def _play_filedle(self, handler, uid, item, action, method):
+        """Filedle (the Filed wordle) for games that ask for it ("filedle": true in game.json).  The signed play token names the account."""
+        if not item.get("filedle") or method not in ("GET", "POST") or not re.fullmatch(r"[a-z]{1,12}", action):
+            handler.send_bytes(b"Not found", "text/plain; charset=utf-8", status=404)
+            return True
+        query = {key: values[0] for key, values in parse_qs(urlsplit(handler.path).query).items() if values}
+        body = None
+        if method == "POST":
+            try:
+                body = json.loads(handler.read_body(4096).decode("utf-8") or "{}")
+            except (ValueError, UnicodeDecodeError):
+                body = {}
+        status, payload = self.filedle.api(uid, action, method, query, body)
         handler.send_bytes(json.dumps(payload, separators=(",", ":")).encode("utf-8"), "application/json; charset=utf-8",
                            status=status, headers=[("Cache-Control", "no-store"), ("Access-Control-Allow-Origin", "*")])
         return True

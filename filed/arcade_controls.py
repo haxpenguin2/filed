@@ -84,6 +84,10 @@ ARCADE_CONTROLS = {
         {"id": "left", "label": "Move left", "code": "ArrowLeft", "aliases": ["KeyA", "KeyH"], "key": "ArrowLeft", "keyCode": 37},
         {"id": "restart", "label": "Restart game", "code": "KeyR", "key": "r", "keyCode": 82},
     ],
+    "filedle": [
+        {"id": "submit", "label": "Submit guess", "code": "Enter", "key": "Enter", "keyCode": 13},
+        {"id": "erase", "label": "Erase letter", "code": "Backspace", "key": "Backspace", "keyCode": 8},
+    ],
 }
 
 

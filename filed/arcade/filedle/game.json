@@ -1,0 +1,19 @@
+{
+  "title": "Filedle",
+  "description": "Wordle with a twist: each day's word is a 5-letter word someone texted in Filed chat, picked at random from the whole chat archive.",
+  "entry": "index.html",
+  "author": "Filed",
+  "license": "MIT",
+  "source": "https://github.com/haxpenguin2/filed",
+  "tags": ["puzzle", "word", "daily"],
+  "controls": "Type and press Enter, or tap the keys",
+  "thumbnail": "thumb.png",
+  "order": 6,
+  "height": 720,
+  "patches": [
+    "The server picks each day's word from the chat transcript, judges every guess and keeps the archive of past words and results. The word never reaches the browser until the game is over (game.json \"filedle\": true)."
+  ],
+  "save_data": true,
+  "filedle": true,
+  "enabled": true
+}
