@@ -1,0 +1,328 @@
+import json
+import sqlite3
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+from filed import server
+from filed import sync as filed_sync
+
+SECRET = "21" * 32
+
+
+def make_manager_config(node_id, role, peer_id, url):
+    return filed_sync.validate_config({
+        "enabled": True,
+        "role": role,
+        "node_id": node_id,
+        "shared_secret": SECRET,
+        "allow_insecure_http": True,
+        "peers": [{"id": peer_id, "url": url}],
+    })
+
+
+def make_chat_db(path):
+    with sqlite3.connect(str(path)) as db:
+        db.execute("CREATE TABLE chat_messages(message_id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT)")
+        db.execute("CREATE TABLE chat_files(file_id TEXT PRIMARY KEY, name TEXT)")
+        db.commit()
+
+
+class SyncConfigTests(unittest.TestCase):
+    def base(self, **overrides):
+        raw = {
+            "enabled": True,
+            "role": "primary",
+            "node_id": "node-a",
+            "shared_secret": SECRET,
+            "peers": [{"id": "node-b", "url": "https://node-b.example.ts.net"}],
+        }
+        raw.update(overrides)
+        return raw
+
+    def test_accepts_minimal_config(self):
+        config = filed_sync.validate_config(self.base())
+        self.assertEqual(config["role"], "primary")
+        self.assertEqual(len(config["secret"]), 32)
+        self.assertEqual(config["peers"][0]["id"], "node-b")
+
+    def test_rejects_bad_values(self):
+        cases = [
+            self.base(enabled=False),
+            self.base(role="mirror"),
+            self.base(node_id="Node A"),
+            self.base(shared_secret="00"),
+            self.base(peers=[]),
+            self.base(peers=[{"id": "node-a", "url": "https://x.example.ts.net"}]),
+            self.base(peers=[{"id": "node-b", "url": "https://node-b.example.ts.net/path"}]),
+            self.base(peers=[{"id": "node-b", "url": "http://node-b.example.ts.net"}]),
+        ]
+        for raw in cases:
+            with self.subTest(raw=raw):
+                with self.assertRaises(filed_sync.SyncConfigError):
+                    filed_sync.validate_config(raw)
+
+    def test_rejects_symlink_config(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "real.json"
+            target.write_text("{}")
+            link = Path(temp) / "link.json"
+            link.symlink_to(target)
+            with self.assertRaises(filed_sync.SyncConfigError):
+                filed_sync.load_config(link)
+
+    def test_missing_config_disables_sync(self):
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertIsNone(filed_sync.load_config(Path(temp) / "absent.json"))
+
+
+class SyncServerHarness:
+    """Two SyncManagers talking over real localhost HTTP, like production."""
+
+    def __init__(self, test):
+        self.test = test
+        self.base = Path(test._sync_tmp.name)
+        self.managers = {}
+        self.servers = []
+
+    def setup(self):
+        for name in ("a", "b"):
+            (self.base / name / "public").mkdir(parents=True)
+            (self.base / name / "chat").mkdir(parents=True)
+            make_chat_db(self.base / name / "chat" / "chat.sqlite3")
+        self.servers = []
+        self.managers = {}
+        ports = {}
+        for name in ("a", "b"):
+            server_obj = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(self))
+            server_obj.manager_ref = self
+            threading.Thread(target=server_obj.serve_forever, daemon=True).start()
+            self.servers.append(server_obj)
+            ports[name] = server_obj.server_port
+        self.managers["a"] = filed_sync.SyncManager(
+            make_manager_config("node-a", "primary", "node-b", "http://127.0.0.1:%d" % ports["b"]),
+            self.base / "a" / "public", self.base / "a" / "chat")
+        self.managers["b"] = filed_sync.SyncManager(
+            make_manager_config("node-b", "standby", "node-a", "http://127.0.0.1:%d" % ports["a"]),
+            self.base / "b" / "public", self.base / "b" / "chat")
+        for manager in self.managers.values():
+            for peer in manager.config["peers"]:
+                peer_id = peer["id"]
+                peer["url"] = "http://127.0.0.1:%d" % (ports["a"] if peer_id == "node-a" else ports["b"])
+            manager.peers = {p["id"]: {"url": p["url"], "manifest": {}, "tombstones": {},
+                                       "last_contact": 0.0, "failures": 0, "chat_sha": ""}
+                             for p in manager.config["peers"]}
+
+    def teardown(self):
+        for server_obj in self.servers:
+            server_obj.shutdown()
+
+    def manager(self, node):
+        return self.managers[node]
+
+    def files(self, node):
+        return self.base / node / "public"
+
+    def chat(self, node):
+        return self.base / node / "chat"
+
+
+class _SyncRequestHandler(BaseHTTPRequestHandler):
+    def _dispatch(self, method):
+        harness = self.server.manager_ref
+        manager = harness.managers["a"] if self.server.server_port == harness.port_a else harness.managers["b"]
+        parsed = urlsplit(self.path)
+        try:
+            if method == "GET":
+                result = manager.serve_get(self, parsed.path, parsed.query)
+            else:
+                result = manager.serve_post(self, parsed.path, parsed.query)
+        except filed_sync.SyncConfigError:
+            self.send_response(400)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        except Exception:
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if result is None:
+            return
+        status, content_type, body = result
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self._dispatch("GET")
+
+    def do_POST(self):
+        self._dispatch("POST")
+
+    def log_message(self, *args):
+        pass
+
+
+def _make_handler(harness):
+    class Bound(_SyncRequestHandler):
+        pass
+    return Bound
+
+
+class SyncRoundTripTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._sync_tmp = tempfile.TemporaryDirectory()
+        cls.harness = SyncServerHarness(cls)
+        cls.harness.setup()
+        cls.harness.port_a = cls.harness.servers[0].server_port
+        cls.harness.port_b = cls.harness.servers[1].server_port
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.harness.teardown()
+        cls._sync_tmp.cleanup()
+
+    def setUp(self):
+        # each test starts from the same seeded state
+        a_files = self.harness.files("a")
+        (a_files / "movies").mkdir(exist_ok=True)
+        (a_files / "movies" / "clip.mp4").write_bytes(b"clip-data")
+        (a_files / "notes.txt").write_text("shared note")
+
+    def test_files_sync_both_ways(self):
+        self.harness.manager("b").round_peer("node-a")
+        self.assertEqual(self.harness.files("b").joinpath("movies/clip.mp4").read_bytes(), b"clip-data")
+        self.harness.files("b").joinpath("from-b.bin").write_bytes(b"peer-write")
+        self.harness.manager("a").round_peer("node-b")
+        self.assertEqual(self.harness.files("a").joinpath("from-b.bin").read_bytes(), b"peer-write")
+        # a second round changes nothing
+        stamp = self.harness.files("b").joinpath("notes.txt").stat().st_mtime_ns
+        self.harness.manager("b").round_peer("node-a")
+        self.assertEqual(self.harness.files("b").joinpath("notes.txt").stat().st_mtime_ns, stamp)
+
+    def test_deletes_propagate(self):
+        # prime both nodes so the deletion is recorded against a known history
+        self.harness.manager("a").round_peer("node-b")
+        self.harness.files("a").joinpath("notes.txt").unlink()
+        self.harness.manager("a").round_peer("node-b")
+        self.harness.manager("b").round_peer("node-a")
+        self.assertFalse(self.harness.files("b").joinpath("notes.txt").exists())
+
+    def test_unsigned_requests_are_refused(self):
+        url = "http://127.0.0.1:%d/_filed/sync/manifest?scope=files" % self.harness.port_a
+        with self.assertRaises(Exception) as caught:
+            urlopen(Request(url), timeout=5)
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_chat_snapshot_merges_and_never_overwrites(self):
+        with sqlite3.connect(str(self.harness.chat("a").joinpath("chat.sqlite3"))) as db:
+            db.execute("INSERT INTO chat_messages(message_id, body) VALUES(101, 'from A')")
+            db.execute("INSERT INTO chat_messages(message_id, body) VALUES(102, 'second')")
+            db.commit()
+        standby = self.harness.manager("b")
+        self.assertFalse(standby.is_writer())
+        added = standby.chat_pull("node-a")
+        self.assertEqual(added, 2)
+        # idempotent re-pull
+        self.assertEqual(standby.chat_pull("node-a"), 0)
+        # failback: a row written on the standby lands on the primary
+        with sqlite3.connect(str(self.harness.chat("b").joinpath("chat.sqlite3"))) as db:
+            db.execute("INSERT INTO chat_messages(message_id, body) VALUES(201, 'written on B')")
+            db.commit()
+        snapshot = Path(self._sync_tmp.name) / "failback.sqlite3"
+        self.harness.manager("b")._snapshot(snapshot)
+        self.assertEqual(self.harness.manager("a").merge_snapshot(snapshot), 1)
+        with sqlite3.connect(str(self.harness.chat("a").joinpath("chat.sqlite3"))) as db:
+            bodies = [row[0] for row in db.execute("SELECT body FROM chat_messages ORDER BY message_id")]
+        self.assertIn("written on B", bodies)
+        self.assertEqual(bodies.count("from A"), 1)
+        snapshot.unlink()
+
+    def test_promote_and_demote(self):
+        standby = self.harness.manager("b")
+        self.assertTrue(self.harness.manager("a").is_writer())
+        self.assertFalse(standby.is_writer())
+        standby.promote()
+        self.assertTrue(standby.is_writer())
+        standby.demote()
+        self.assertFalse(standby.is_writer())
+
+
+class SyncIntegrationTests(unittest.TestCase):
+    def test_setup_sync_without_config_leaves_sync_disabled(self):
+        with tempfile.TemporaryDirectory() as temp:
+            original = server.SYNC_CONFIG_TEXT
+            try:
+                server.SYNC_CONFIG_TEXT = str(Path(temp) / "absent.json")
+                server.setup_sync()
+            finally:
+                server.SYNC_CONFIG_TEXT = original
+        self.assertIsNone(server.SYNC)
+
+    def test_setup_sync_with_config_builds_manager(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "files"
+            chat = Path(temp) / "chat"
+            root.mkdir()
+            chat.mkdir()
+            config_path = Path(temp) / "sync.json"
+            config_path.write_text(json.dumps({
+                "enabled": True,
+                "role": "standby",
+                "node_id": "compute",
+                "shared_secret": SECRET,
+                "peers": [{"id": "servernas", "url": "https://servernas.example.invalid"}],
+            }), encoding="utf-8")
+            original = (server.SYNC_CONFIG_TEXT, server.ROOT, server.CHAT_ROOT,
+                        server.SYNC, server.SYNC_ERROR)
+            try:
+                server.SYNC_CONFIG_TEXT = str(config_path)
+                server.ROOT = root
+                server.CHAT_ROOT = chat
+                server.SYNC = None
+                server.SYNC_ERROR = ""
+                server.setup_sync()
+                self.assertIsNotNone(server.SYNC)
+                self.assertFalse(server.SYNC.is_writer())
+            finally:
+                (server.SYNC_CONFIG_TEXT, server.ROOT, server.CHAT_ROOT,
+                 server.SYNC, server.SYNC_ERROR) = original
+
+    def test_setup_sync_with_invalid_config_disables_sync(self):
+        with tempfile.TemporaryDirectory() as temp:
+            config_path = Path(temp) / "sync.json"
+            config_path.write_text('{"enabled": false}', encoding="utf-8")
+            original = (server.SYNC_CONFIG_TEXT, server.SYNC, server.SYNC_ERROR)
+            try:
+                server.SYNC_CONFIG_TEXT = str(config_path)
+                server.SYNC = None
+                server.SYNC_ERROR = ""
+                server.setup_sync()
+                self.assertIsNone(server.SYNC)
+                self.assertTrue(server.SYNC_ERROR)
+            finally:
+                server.SYNC_CONFIG_TEXT, server.SYNC, server.SYNC_ERROR = original
+
+    def test_chat_write_paths_are_chat_endpoints(self):
+        self.assertIn("/chat/send", server.CHAT_WRITE_PATHS)
+        for path in server.CHAT_WRITE_PATHS:
+            self.assertTrue(path.startswith("/chat/"), path)
+
+    def test_safe_rel_rejects_traversal(self):
+        for bad in ("", "/etc/passwd", "a/../b", "a\\b", "a//b", "a/\x00b"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(filed_sync.SyncConfigError):
+                    filed_sync.SyncManager._safe_rel(bad)
+        self.assertEqual(filed_sync.SyncManager._safe_rel("a/b c.mp4"), "a/b c.mp4")
+
+
+if __name__ == "__main__":
+    unittest.main()

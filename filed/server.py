@@ -57,6 +57,7 @@ from . import perf
 from . import audiotags
 from . import mirror as filed_mirror
 from . import cluster as filed_cluster
+from . import sync as filed_sync
 from . import events as filed_events
 from . import arcade as filed_arcade
 from . import atlas as filed_atlas
@@ -125,6 +126,7 @@ STREAM_TEXT = filed_env(
 )
 PUBLIC_URL_TEXT = filed_env("FILED_PUBLIC_URL", "NASDRIVE_PUBLIC_URL", "").rstrip("/")
 CLUSTER_CONFIG_TEXT = filed_env("FILED_CLUSTER_CONFIG", "NASDRIVE_CLUSTER_CONFIG", str(Path.home() / ".config" / "nasdrive" / "cluster.json"))
+SYNC_CONFIG_TEXT = filed_env("FILED_SYNC_CONFIG", "NASDRIVE_SYNC_CONFIG", str(Path.home() / ".config" / "nasdrive" / "sync.json"))
 ASSET_ROOT = Path(__file__).resolve().parent / "assets"
 MAX_REMOTE_UPLOAD_BYTES = int(filed_env("FILED_REMOTE_UPLOAD_MAX_BYTES", "NASDRIVE_REMOTE_UPLOAD_MAX_BYTES", str(1024 * 1024 * 1024)))
 REMOTE_UPLOAD_TIMEOUT = int(filed_env("FILED_REMOTE_UPLOAD_TIMEOUT", "NASDRIVE_REMOTE_UPLOAD_TIMEOUT", "30"))
@@ -601,6 +603,18 @@ FOLDER_SIZE_CACHE = perf.TTLCache(20.0, limit=8192)
 MIRROR = None          # filed_mirror.Replicator when FILED_MIRRORS is configured
 CLUSTER = None         # filed_cluster.ClusterManager when FILED_CLUSTER_CONFIG is enabled
 CLUSTER_ERROR = ""
+SYNC = None            # filed_sync.SyncManager when FILED_SYNC_CONFIG is enabled
+SYNC_ERROR = ""
+# Chat POST paths that write to the chat database. While this node is a sync
+# standby that has not been promoted, every one of them is refused so exactly
+# one node accepts chat writes at a time (filed.sync chat handoff).
+CHAT_WRITE_PATHS = frozenset((
+    "/chat/register", "/chat/login", "/chat/logout", "/chat/shiny/set",
+    "/chat/access", "/chat/mark-file", "/chat/typing", "/chat/send",
+    "/chat/edit", "/chat/delete", "/chat/pin", "/chat/avatar-set",
+    "/chat/avatar-upload", "/chat/avatar-clear", "/chat/notifications/read",
+    "/chat/attach-server-file", "/chat/react", "/chat/upload", "/chat/emoji-upload",
+))
 SESSION_CACHE = perf.TTLCache(3.0, limit=2048)
 ASSET_VERSION = "1.2.214"
 
@@ -12112,6 +12126,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlsplit(self.path)
+        if parsed.path.startswith(filed_sync.SYNC_PREFIX):
+            serve_sync(self, parsed.path, parsed.query, "GET")
+            return
         source_match = re.fullmatch(re.escape(filed_cluster.VIDEO_SOURCE_PREFIX) + r"([A-Za-z0-9_-]{40,64})", parsed.path)
         if source_match and not parsed.query:
             serve_cluster_video_source(self, source_match.group(1))
@@ -13259,6 +13276,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlsplit(self.path)
+        if parsed.path.startswith(filed_sync.SYNC_PREFIX):
+            serve_sync(self, parsed.path, parsed.query, "POST")
+            return
         worker_cancel_match = re.fullmatch(re.escape(filed_cluster.VIDEO_API_PREFIX) + r"([a-f0-9]{32})/cancel", parsed.path)
         if parsed.path == filed_cluster.VIDEO_START_PATH or worker_cancel_match:
             if CLUSTER is None or parsed.query:
@@ -16137,7 +16157,14 @@ SQLITE_FAST = filed_env("FILED_SQLITE_FAST", "NASDRIVE_SQLITE_FAST", "1").strip(
 
 @contextmanager
 def chat_db():
-    connection = sqlite3.connect(str(CHAT_DB_PATH), timeout=20)
+    # CHAT_DB_PATH is set at startup in production, but unit tests and the
+    # short first-start window may reach chat code before it is configured.
+    # An unconfigured database used to connect to a file literally named
+    # "None" in the working directory; an in-memory database keeps the same
+    # query behavior (missing tables raise "no such table", which callers
+    # already tolerate) without writing anything to disk.
+    target = CHAT_DB_PATH if CHAT_DB_PATH else ":memory:"
+    connection = sqlite3.connect(str(target), timeout=20)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     if SQLITE_FAST:
@@ -22109,6 +22136,11 @@ def chat_handle_post(handler, parsed):
             chat_join_page(handler, "Your chat session expired. Please join again.")
         return
 
+    if path in CHAT_WRITE_PATHS and SYNC is not None and not SYNC.is_writer():
+        chat_json(handler, {"ok": False,
+                            "error": "Chat is read-only while this node syncs with the primary node."}, 503)
+        return
+
     if path == "/chat/shiny/set":
         if not chat_user_is_superuser(session["uid"]):
             handler.send_bytes(b"Not found", "text/plain; charset=utf-8", status=404)
@@ -23132,6 +23164,49 @@ def setup_cluster():
         print("WARNING: Filed cluster disabled: %s" % CLUSTER_ERROR, file=sys.stderr)
 
 
+def setup_sync():
+    """Load the optional multi-node data sync without making it a startup dependency."""
+    global SYNC, SYNC_ERROR
+    try:
+        config = filed_sync.load_config(SYNC_CONFIG_TEXT)
+        if config is None:
+            SYNC = None
+            return
+        SYNC = filed_sync.SyncManager(config, ROOT, CHAT_ROOT)
+        print("Filed sync node %s (role %s): %d peer(s), chat writes %s" % (
+            config["node_id"], config["role"], len(config["peers"]),
+            "allowed" if SYNC.is_writer() else "standby (read-only)"))
+    except (OSError, ValueError, filed_sync.SyncConfigError) as exc:
+        SYNC = None
+        SYNC_ERROR = str(exc)
+        print("WARNING: Filed sync disabled: %s" % SYNC_ERROR, file=sys.stderr)
+
+
+def serve_sync(handler, path, query, method):
+    """Answer an incoming signed peer request under /_filed/sync/."""
+    if SYNC is None:
+        handler.send_bytes(b"Sync disabled", "text/plain; charset=utf-8", status=404)
+        return
+    try:
+        if method == "GET":
+            result = SYNC.serve_get(handler, path, query)
+        else:
+            result = SYNC.serve_post(handler, path, query)
+    except filed_sync.SyncConfigError as exc:
+        print("Filed sync rejected %s %s: %s" % (method, path, exc), file=sys.stderr)
+        handler.send_bytes(b"Sync request rejected", "text/plain; charset=utf-8", status=400)
+        return
+    except Exception:  # noqa: BLE001 - a peer error must never take the server down
+        print("Filed sync error serving %s %s" % (method, path), file=sys.stderr)
+        handler.send_bytes(b"Sync error", "text/plain; charset=utf-8", status=500)
+        return
+    if result is None:
+        return  # A file or chat snapshot body was streamed directly.
+    status, content_type, body = result
+    handler.send_bytes(body, content_type, status=status,
+                       headers=[("Cache-Control", "no-store")])
+
+
 class EventsHost:
     """The only server-specific things the events API needs (see filed/events.py)."""
     @property
@@ -23479,6 +23554,15 @@ def main():
     initialize_meme_sound_storage()
     initialize_meme_image_storage()
     initialize_chat_storage()
+    setup_sync()
+    if SYNC is not None:
+        # Catch up with reachable peers before serving, so a node that was
+        # down does not hand out stale data the moment it comes back.
+        synced, detail = SYNC.startup_gate(SYNC.config["startup_timeout"])
+        print("Filed sync startup gate: %s" % detail)
+        if not synced:
+            print("WARNING: Filed sync gate incomplete - some peers were unreachable", file=sys.stderr)
+        SYNC.start()
     # Meme assets are shared libraries: every user can browse and upload to them.
     assign_file_owner(ROOT / "memes", 0)
     assign_file_owner(MEME_SOUNDS_ROOT, 0)

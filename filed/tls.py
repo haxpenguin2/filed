@@ -63,7 +63,10 @@ class ReloadingContext:
             cert, key = self.cert_file.stat(), self.key_file.stat()
         except OSError:
             return None
-        return (cert.st_mtime_ns, cert.st_size, key.st_mtime_ns, key.st_size)
+        # st_ino is part of the signature: a renewal written via rename/replace
+        # swaps the inode, which detects the change even when the coarse
+        # timestamp granularity (a few ms) would hide it from mtime alone.
+        return (cert.st_ino, cert.st_mtime_ns, cert.st_size, key.st_ino, key.st_mtime_ns, key.st_size)
 
     @property
     def context(self):
