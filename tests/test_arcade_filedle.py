@@ -196,6 +196,63 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.call(7, "today", "PUT")[0], 405)
 
 
+class BotTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.host, self.manager, self.clock, self.stop = build(self.root)
+        self.game = self.manager.filedle
+
+    def tearDown(self):
+        self.stop()
+        self.temp.cleanup()
+
+    def ok(self, uid, action, method="GET", body=None, query=None):
+        status, payload = self.game.api(uid, action, method, query or {}, body)
+        self.assertEqual(status, 200, payload)
+        return payload
+
+    def test_bot_game_is_deterministic_and_valid(self):
+        first = filedle_mod.bot_game("brave")
+        self.assertEqual(first, filedle_mod.bot_game("brave"))
+        self.assertLessEqual(len(first), 6)
+        for word in first:
+            self.assertIn(word, filedle_mod.WORDS)
+        self.assertEqual(filedle_mod.bot_game(""), [])
+        self.assertEqual(filedle_mod.bot_game("qwert"), [])          # not a dictionary word: no game
+
+    def test_bot_usually_solves(self):
+        import random
+        sample = random.Random(7).sample(sorted(filedle_mod.WORDS), 60)
+        solved = sum(1 for word in sample if word in filedle_mod.bot_game(word))
+        self.assertGreaterEqual(solved, 54)
+
+    def test_bot_is_hidden_while_playing_and_shown_at_game_over(self):
+        self.host.say("alice", "brave heart")
+        with self.game._db() as db:
+            answer = str(self.game.ensure_day(db, self.clock["day"])["word"])
+        wrong = "crane" if answer != "crane" else "pound"
+        playing = self.ok(7, "guess", "POST", {"word": wrong})
+        self.assertNotIn("bot", playing)
+        won = self.ok(7, "guess", "POST", {"word": answer})
+        bot = won["bot"]
+        self.assertTrue(bot["solved"])
+        self.assertIn(answer, bot["guesses"])
+        self.assertEqual(bot["n"], bot["guesses"].index(answer) + 1)
+        self.assertNotIn("bot", self.ok(8, "today"))                 # someone else is still playing
+
+    def test_bot_is_backfilled_for_rows_picked_before_the_bot(self):
+        with self.game._db() as db:
+            db.execute("INSERT INTO filedle_days(day, word, attribution, source, picked_at) VALUES(?,?,?,?,?)",
+                       ("2026-12-31", "brave", "alice", "chat", 1))
+        won = self.ok(7, "guess", "POST", {"word": "brave"})
+        self.assertEqual(won["status"], "won")
+        self.assertTrue(won["bot"]["solved"])
+        with self.game._db() as db:
+            raw = str(db.execute("SELECT bot_guesses FROM filedle_days WHERE day='2026-12-31'").fetchone()[0])
+        self.assertIn("brave", raw.split("\x1f"))
+
+
 class RouteTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

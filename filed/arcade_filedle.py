@@ -37,6 +37,7 @@ WORD_RE = re.compile(r"[A-Za-z]+")
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 COLORS = ("gray", "yellow", "green")
 WORDS_PATH = Path(__file__).with_name("arcade_filedle_words.txt")
+BOT_OPENERS = ("slate", "trace", "crane", "adieu", "audio")   # classic wordle openers, first one in the dictionary wins
 
 
 def load_words():
@@ -52,6 +53,45 @@ def load_words():
 
 
 WORDS = load_words()
+
+
+def bot_game(word):
+    """Deterministically play the day's word the way the Filedle bot does.
+
+    Opens with a classic starter, then from the words still consistent with every
+    piece of feedback so far picks the one whose letters are most common among the
+    survivors (ties broken alphabetically).  Returns the guess list (at most
+    MAX_GUESSES words); the bot solved the day when ``word`` is in it."""
+    if not word or word not in WORDS:
+        return []
+    opener = next((w for w in BOT_OPENERS if w in WORDS), None) or sorted(WORDS)[0]
+    guesses = [opener]
+    if opener == word:
+        return guesses
+    seen = [(opener, guess_colors(word, opener))]
+    tried = {opener}
+    pool = WORDS
+    for _ in range(MAX_GUESSES - 1):
+        consistent = []
+        for cand in pool:
+            if cand in tried:
+                continue
+            if all(guess_colors(cand, g) == colors for g, colors in seen):
+                consistent.append(cand)
+        if not consistent:
+            break
+        counts = {}
+        for cand in consistent:
+            for letter in set(cand):
+                counts[letter] = counts.get(letter, 0) + 1
+        best = min(consistent, key=lambda cand: (-sum(counts[l] for l in set(cand)), cand))
+        guesses.append(best)
+        tried.add(best)
+        if best == word:
+            return guesses
+        seen.append((best, guess_colors(word, best)))
+        pool = consistent
+    return guesses
 
 
 class FiledleError(ValueError):
@@ -125,6 +165,8 @@ class Filedle:
                 cols = {row[1] for row in db.execute("PRAGMA table_info(filedle_days)")}
                 if "source" not in cols:                       # table predates the source column
                     db.execute("ALTER TABLE filedle_days ADD COLUMN source TEXT NOT NULL DEFAULT 'chat'")
+                if "bot_guesses" not in cols:                  # table predates the bot column
+                    db.execute("ALTER TABLE filedle_days ADD COLUMN bot_guesses TEXT NOT NULL DEFAULT ''")
                 db.execute("""CREATE TABLE IF NOT EXISTS filedle_guesses (
                     day TEXT NOT NULL,
                     user_id INTEGER NOT NULL,
@@ -212,10 +254,31 @@ class Filedle:
                 word, source = secrets.choice(spare), "fallback"
             else:
                 word, source = "", "rest"
-        db.execute("INSERT OR IGNORE INTO filedle_days(day, word, attribution, source, picked_at) VALUES(?,?,?,?,?)",
-                   (day, word, "\x1f".join(said.get(word, [])), source, int(time.time())))
+        db.execute("INSERT OR IGNORE INTO filedle_days(day, word, attribution, source, picked_at, bot_guesses) VALUES(?,?,?,?,?,?)",
+                   (day, word, "\x1f".join(said.get(word, [])), source, int(time.time()),
+                    "\x1f".join(bot_game(word))))
         row = db.execute("SELECT * FROM filedle_days WHERE day=?", (day,)).fetchone()
         return row
+
+    def bot_for(self, db, row):
+        """The bot's play of the day: {"guesses": [...], "solved": bool, "n": int}.
+
+        Rows picked before the bot existed get their game computed on first use and stored."""
+        word = str(row["word"] or "")
+        if not word:
+            return {"guesses": [], "solved": False, "n": 0}
+        try:
+            raw = str(row["bot_guesses"] or "")
+        except IndexError:
+            raw = ""
+        if not raw:
+            guesses = bot_game(word)
+            db.execute("UPDATE filedle_days SET bot_guesses=? WHERE day=?", ("\x1f".join(guesses), str(row["day"])))
+        else:
+            guesses = raw.split("\x1f")
+        solved = word in guesses
+        return {"guesses": guesses, "solved": solved,
+                "n": guesses.index(word) + 1 if solved else 0}
 
     @staticmethod
     def attribution_of(row):
@@ -276,6 +339,7 @@ class Filedle:
                 "guesses": guesses, "me": {"guesses": len(mine), "solved": solved}}
         if status in ("won", "lost"):
             data["word"] = word
+            data["bot"] = self.bot_for(db, day_row)
         return data
 
     def today(self, uid):
@@ -389,4 +453,5 @@ class Filedle:
                     "attribution": self.attribution_of(day_row)}
             if solved or n >= MAX_GUESSES:
                 data["word"] = answer
+                data["bot"] = self.bot_for(db, day_row)
             return data

@@ -191,6 +191,7 @@
       : (d.attribution && d.attribution.length ? "texted in chat by " + d.attribution.join(", ") : "");
     revealEl.appendChild(h("div", { "class": "word", text: (d.word || "").toUpperCase() }));
     revealEl.appendChild(h("div", { "class": "who small", text: who }));
+    showBot(d);
     var box = h("div", { "id": "results" });
     revealEl.appendChild(box);
     call("day", null, "id=" + encodeURIComponent(d.day || state.day)).then(function (log) {
@@ -207,6 +208,41 @@
       });
       box.appendChild(table);
     });
+  }
+
+  /* ---------- bot comparison ---------- */
+  function exactMatches(answer, word) {
+    var n = 0;
+    for (var i = 0; i < Math.min(answer.length, word.length); i++) {
+      if (answer.charAt(i) === word.charAt(i)) n++;
+    }
+    return n;
+  }
+
+  function showBot(d) {
+    var bot = d.bot || {};
+    var box = h("div", { "id": "botbox" });
+    revealEl.appendChild(box);
+    box.appendChild(h("h2", { text: "The Filedle bot" }));
+    if (!bot.guesses || !bot.guesses.length) {
+      box.appendChild(h("p", { "class": "small", text: "The bot did not play today." }));
+      return;
+    }
+    box.appendChild(h("div", { "class": "small", text: bot.solved
+      ? "solved it in " + bot.n + ": " + bot.guesses.join(" → ")
+      : "played six and missed: " + bot.guesses.join(" → ") }));
+    var answer = (d.word || "").toLowerCase();
+    var table = h("table");
+    table.appendChild(h("tr", null, [h("th", { text: "Round" }), h("th", { "class": "c", text: "You" }), h("th", { "class": "c", text: "Bot" })]));
+    for (var r = 0; r < ROWS; r++) {
+      var you = state.guesses[r] ? exactMatches(answer, state.guesses[r].word) : null;
+      table.appendChild(h("tr", null, [
+        h("td", { text: String(r + 1) }),
+        h("td", { "class": "c", text: you == null ? "—" : String(you) }),
+        h("td", { "class": "c", text: bot.guesses[r] ? String(exactMatches(answer, bot.guesses[r])) : "—" })
+      ]));
+    }
+    box.appendChild(table);
   }
 
   /* ---------- tabs ---------- */
@@ -281,17 +317,21 @@
     sec.appendChild(h("h2", { text: "Your stats" }));
     call("stats").then(function (d) {
       if (!d.ok) { sec.appendChild(h("p", { "class": "small", text: d.error || "No stats yet." })); return; }
-      var grid = h("div", { "class": "statgrid" });
-      [["Played", d.played], ["Win %", d.win_pct], ["Streak", d.streak], ["Max streak", d.max_streak]].forEach(function (pair) {
-        grid.appendChild(h("div", { "class": "stat" }, [h("b", { text: String(pair[1]) }), h("span", { text: pair[0] })]));
-      });
-      sec.appendChild(grid);
-      sec.appendChild(h("h2", { text: "Guess distribution" }));
-      var max = 1;
-      Object.keys(d.distribution).forEach(function (k) { max = Math.max(max, d.distribution[k]); });
-      for (var n = 1; n <= 6; n++) bar(sec, String(n), d.distribution[String(n)] || 0, max, false);
-      bar(sec, "X", d.played - d.wins, max, true);
+      renderStats(d, sec);
     });
+  }
+
+  function renderStats(d, sec) {
+    var grid = h("div", { "class": "statgrid" });
+    [["Played", d.played], ["Win %", d.win_pct], ["Streak", d.streak], ["Max streak", d.max_streak]].forEach(function (pair) {
+      grid.appendChild(h("div", { "class": "stat" }, [h("b", { text: String(pair[1]) }), h("span", { text: pair[0] })]));
+    });
+    sec.appendChild(grid);
+    sec.appendChild(h("h2", { text: "Guess distribution" }));
+    var max = 1;
+    Object.keys(d.distribution).forEach(function (k) { max = Math.max(max, d.distribution[k]); });
+    for (var n = 1; n <= 6; n++) bar(sec, String(n), d.distribution[String(n)] || 0, max, false);
+    bar(sec, "X", d.played - d.wins, max, true);
   }
 
   function bar(sec, label, value, max, failed) {
@@ -301,6 +341,63 @@
     row.appendChild(h("span", { text: String(value), "class": "small" }));
     sec.appendChild(row);
   }
+
+  /* ---------- desktop layout: when the embed is wide enough, stats move beside the board ---------- */
+  var sideReady = false;
+
+  function applyLayout() {
+    var wide = window.innerWidth >= 900 && window.innerHeight >= 520;
+    document.body.classList.toggle("wide", wide);
+    $("side").hidden = !wide;
+    if (wide) loadSide();
+  }
+
+  function loadSide() {
+    if (sideReady || !state.day) return;
+    sideReady = true;
+    var side = $("side");
+    var statsBox = h("div", { "class": "sidebox" });
+    statsBox.appendChild(h("h2", { text: "Your stats" }));
+    side.appendChild(statsBox);
+    call("stats").then(function (d) { if (d.ok) renderStats(d, statsBox); });
+    var todayBox = h("div", { "class": "sidebox" });
+    todayBox.appendChild(h("h2", { text: "How everyone did" }));
+    side.appendChild(todayBox);
+    call("day", null, "id=" + encodeURIComponent(state.day)).then(function (log) {
+      if (!log.ok || !log.results.length) {
+        todayBox.appendChild(h("p", { "class": "small", text: log.ok ? "Nobody has played yet." : "" }));
+        return;
+      }
+      var table = h("table");
+      table.appendChild(h("tr", null, [h("th", { text: "Player" }), h("th", { "class": "r", text: "Guesses" }), h("th", { text: "" })]));
+      log.results.forEach(function (row) {
+        table.appendChild(h("tr", null, [
+          h("td", { text: row.name }),
+          h("td", { "class": "r", text: row.solved ? String(row.guesses) : "—" }),
+          h("td", { text: row.solved ? "solved" : "lost" })
+        ]));
+      });
+      todayBox.appendChild(table);
+    });
+    var archBox = h("div", { "class": "sidebox" });
+    archBox.appendChild(h("h2", { text: "Recent words" }));
+    side.appendChild(archBox);
+    call("archive").then(function (d) {
+      if (!d.ok || !d.days.length) { archBox.appendChild(h("p", { "class": "small", text: "No words yet." })); return; }
+      var table = h("table");
+      table.appendChild(h("tr", null, [h("th", { text: "Day" }), h("th", { text: "Word" }), h("th", { "class": "r", text: "Wins" })]));
+      d.days.slice(0, 7).forEach(function (day) {
+        table.appendChild(h("tr", null, [
+          h("td", { "class": "small", text: day.day }),
+          h("td", { text: day.word.toUpperCase() + (day.solved ? " ✓" : "") }),
+          h("td", { "class": "r small", text: String(day.wins) })
+        ]));
+      });
+      archBox.appendChild(table);
+    });
+  }
+
+  window.addEventListener("resize", applyLayout);
 
   /* ---------- keyboard events ---------- */
   document.addEventListener("keydown", function (e) {
@@ -329,6 +426,7 @@
       state.guesses = d.guesses || [];
       if (d.word) state.word = d.word;
       byline();
+      applyLayout();
       if (d.status === "rest") {
         say("No word today — nobody texted a new one.");
         boardEl.hidden = true;
@@ -350,5 +448,6 @@
     });
   }
 
+  applyLayout();
   start();
 })();
