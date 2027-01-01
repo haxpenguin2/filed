@@ -1,15 +1,46 @@
 {
+  "rev": 1,
   "title": "Sudoku",
-  "description": "Fill the grid so every row, column and box contains 1-9. Generate puzzles at any difficulty.",
-  "entry": "demo/index.html",
-  "author": "Rob McGuire-Dale (robatron)",
+  "description": "Fill the grid so every row, column and box holds 1-9. Notes, hints, undo and four difficulties, with puzzles that always have exactly one solution.",
+  "entry": "index.html",
+  "author": "Filed",
   "license": "MIT",
-  "source": "https://github.com/robatron/sudoku.js",
+  "source": "https://github.com/haxpenguin2/filed",
   "tags": [
-    "puzzle"
+    "puzzle",
+    "logic",
+    "numbers"
   ],
-  "controls": "Mouse and keyboard",
+  "controls": "Click or tap a cell, then type 1-9. Arrows move, N toggles notes, H hint, U undo, Backspace erases",
+  "thumbnail": "thumb.png",
   "order": 90,
   "height": 720,
+  "score": {
+    "order": "low",
+    "unit": "seconds",
+    "label": "Solve time",
+    "boards": [
+      {
+        "id": "easy",
+        "label": "Easy"
+      },
+      {
+        "id": "medium",
+        "label": "Medium"
+      },
+      {
+        "id": "hard",
+        "label": "Hard"
+      },
+      {
+        "id": "expert",
+        "label": "Expert"
+      }
+    ]
+  },
+  "patches": [
+    "A Filed rewrite: puzzles are generated in your browser and always have exactly one solution. Solve time goes to the arcade scoreboard on four difficulty boards (game.json \"score\"); duel and direct links fix the board with ?board=."
+  ],
+  "save_data": true,
   "enabled": true
 }

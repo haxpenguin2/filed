@@ -29,10 +29,14 @@ class ArcadeControlsTests(unittest.TestCase):
             {item["id"] for item in ARCADE_CONTROLS["chess"]},
             {"previous-move", "next-move", "first-move", "latest-move"},
         )
-        self.assertEqual({game for game, items in ARCADE_CONTROLS.items() if not items}, {"minesweeper", "sudoku", "drawing-for-nerds", "draw-guess"})
+        self.assertEqual(
+            {item["id"] for item in ARCADE_CONTROLS["sudoku"]},
+            {"up", "down", "left", "right", "notes", "hint", "undo", "erase"},
+        )
+        self.assertEqual({game for game, items in ARCADE_CONTROLS.items() if not items}, {"minesweeper", "drawing-for-nerds", "draw-guess"})
 
     def test_pause_shim_injects_for_games_with_and_without_gameplay_binds(self):
-        for game_id in ("snake", "chess", "minesweeper"):
+        for game_id in ("snake", "chess", "sudoku", "minesweeper"):
             with self.subTest(game=game_id):
                 with tempfile.TemporaryDirectory() as temp:
                     root = Path(temp)
@@ -51,6 +55,8 @@ class ArcadeControlsTests(unittest.TestCase):
                     elif game_id == "chess":
                         self.assertIn("Review previous move", html)
                         self.assertIn("Online match clocks keep running", html)
+                    elif game_id == "sudoku":
+                        self.assertIn("Toggle notes mode", html)
                     else:
                         self.assertIn("does not expose remappable keyboard gameplay actions", html)
 

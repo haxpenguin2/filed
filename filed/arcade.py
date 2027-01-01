@@ -309,12 +309,20 @@ class ArcadeManager:
 
     @staticmethod
     def _refresh_game(source, destination):
-        """Overwrite an installed game once when the bundled copy has a higher "rev". Deleted games stay deleted."""
+        """Overwrite an installed game once when the bundled copy has a higher "rev" and drop files the bundled
+        copy no longer ships (replacing a game must leave no stale code or assets behind).  Deleted games stay deleted."""
         try:
             new = json.loads((source / "game.json").read_text("utf-8")).get("rev", 0)
             old = json.loads((destination / "game.json").read_text("utf-8")).get("rev", 0)
             if new > old:
                 shutil.copytree(source, destination, dirs_exist_ok=True)
+                for path in sorted(destination.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+                    if (source / path.relative_to(destination)).exists():
+                        continue
+                    if path.is_dir() and not path.is_symlink():
+                        shutil.rmtree(path)
+                    else:
+                        path.unlink()
         except (OSError, ValueError, TypeError, AttributeError):
             pass
 
@@ -704,6 +712,7 @@ class ArcadeManager:
         extras = ""
         relay = ""
         duel_submitted = False
+        chess = bool(item.get("chess"))  # chess scores are recorded server-side when a match settles; the page never reports
         if scoring:
             extras = self.scores.game_board_html(item, uid, board, csrf)
             if duel:
@@ -716,10 +725,10 @@ class ArcadeManager:
                           "Best: %s" % html.escape(format_value(item, your_score)) if your_score is not None else "")
                 header += ('<div class="arcade-duel-banner"><strong>Duel vs %s</strong>%s</div>' %
                            (html.escape(opponent_name), "<span>%s</span>" % detail if detail else ""))
-            else:
+            elif not chess:
                 extras += ('<section class="arcade-section arcade-game-challenge"><h2>Challenge a player</h2>'
                            + self.scores.challenge_form_html(uid, csrf, item, board) + '</section>')
-            if not duel_submitted:
+            if not duel_submitted and not chess:
                 header += '<p id="arcade-score-status" class="arcade-status"></p>'
                 relay = self.scores.relay_script(item, csrf, secrets.token_hex(8), board, duel["id"] if duel else None)
         stage = ('<div class="arcade-duel-waiting">Result submitted. Waiting for the other player.</div>'

@@ -22,7 +22,16 @@ ARCADE_CONTROLS = {
         {"id": "mute", "label": "Mute audio", "code": "KeyM", "key": "m", "keyCode": 77},
         {"id": "fullscreen", "label": "Game fullscreen", "code": "KeyF", "key": "f", "keyCode": 70},
     ],
-    "sudoku": [],
+    "sudoku": [
+        {"id": "up", "label": "Move selection up", "code": "ArrowUp", "aliases": ["KeyW"], "key": "ArrowUp", "keyCode": 38},
+        {"id": "down", "label": "Move selection down", "code": "ArrowDown", "aliases": ["KeyS"], "key": "ArrowDown", "keyCode": 40},
+        {"id": "left", "label": "Move selection left", "code": "ArrowLeft", "aliases": ["KeyA"], "key": "ArrowLeft", "keyCode": 37},
+        {"id": "right", "label": "Move selection right", "code": "ArrowRight", "aliases": ["KeyD"], "key": "ArrowRight", "keyCode": 39},
+        {"id": "notes", "label": "Toggle notes mode", "code": "KeyN", "key": "n", "keyCode": 78},
+        {"id": "hint", "label": "Hint", "code": "KeyH", "key": "h", "keyCode": 72},
+        {"id": "undo", "label": "Undo", "code": "KeyU", "key": "u", "keyCode": 85},
+        {"id": "erase", "label": "Erase cell", "code": "Backspace", "key": "Backspace", "keyCode": 8},
+    ],
     "paddles": [
         {"id": "left-up", "label": "Left paddle up", "code": "KeyQ", "key": "q", "keyCode": 81},
         {"id": "left-down", "label": "Left paddle down", "code": "KeyA", "key": "a", "keyCode": 65},

@@ -198,6 +198,7 @@ class ChessMatches:
                 db.execute("UPDATE arcade_chess_games SET status='finished',result=?,reason=?,draw_offer='',"
                            "white_ms=?,black_ms=?,updated_at=? WHERE id=?",
                            (result, reason, max(0, white), max(0, black), stamp, row["id"]))
+                self.manager.scores.publish_chess_match(db, row["id"], row["white_id"], row["black_id"], result, stamp)
                 return self._row(db, row["id"])
             if stamp - int(row["updated_at"]) > IDLE_TTL:
                 db.execute("UPDATE arcade_chess_games SET status='finished',result='1/2-1/2',reason='abandoned',"
@@ -416,6 +417,9 @@ class ChessMatches:
                 "status=?,result=?,reason=?,updated_at=? WHERE id=?",
                 (" ".join(moves + [Position.uci(move)]), (row["sans"] + " " + san).strip(), white, black, now,
                  "" if result else offer, status, result, reason, int(now / 1000), game_id))
+            if status == "finished":
+                self.manager.scores.publish_chess_match(db, game_id, row["white_id"], row["black_id"],
+                                                        result, int(now / 1000))
 
     def resign(self, uid, game_id):
         with self._db() as db:
@@ -425,8 +429,10 @@ class ChessMatches:
                 db.execute("UPDATE arcade_chess_games SET status='cancelled',reason='aborted',draw_offer='',updated_at=? WHERE id=?",
                            (stamp, game_id))
                 return
+            result = "0-1" if color == "w" else "1-0"
             db.execute("UPDATE arcade_chess_games SET status='finished',result=?,reason='resignation',draw_offer='',updated_at=? "
-                       "WHERE id=?", ("0-1" if color == "w" else "1-0", stamp, game_id))
+                       "WHERE id=?", (result, stamp, game_id))
+            self.manager.scores.publish_chess_match(db, game_id, row["white_id"], row["black_id"], result, stamp)
 
     def draw(self, uid, game_id, do):
         with self._db() as db:
@@ -446,6 +452,7 @@ class ChessMatches:
                     raise ChessError("There is no draw offer to accept.")
                 db.execute("UPDATE arcade_chess_games SET status='finished',result='1/2-1/2',reason='agreement',draw_offer='',"
                            "updated_at=? WHERE id=?", (stamp, game_id))
+                self.manager.scores.publish_chess_match(db, game_id, row["white_id"], row["black_id"], "1/2-1/2", stamp)
             elif do in ("decline", "withdraw"):
                 if row["draw_offer"] in (other if do == "decline" else color,):
                     db.execute("UPDATE arcade_chess_games SET draw_offer='',updated_at=? WHERE id=?", (stamp, game_id))

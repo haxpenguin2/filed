@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku</title>
+<link rel="stylesheet" href="sudoku.css">
+</head>
+<body>
+<div id="wrap">
+  <header id="top">
+    <div id="levels" role="group" aria-label="Difficulty"></div>
+    <div id="clock"><strong id="time">0:00</strong><span id="level-label" class="small"></span></div>
+  </header>
+  <div id="status" class="small" role="status" hidden></div>
+  <div id="board" aria-label="sudoku board"></div>
+  <nav id="tools" aria-label="tools">
+    <button type="button" id="btn-notes">Notes</button>
+    <button type="button" id="btn-hint">Hint</button>
+    <button type="button" id="btn-undo">Undo</button>
+    <button type="button" id="btn-erase">Erase</button>
+    <button type="button" id="btn-new">New game</button>
+  </nav>
+  <div id="pad" aria-label="number pad"></div>
+</div>
+<div id="done" hidden>
+  <div id="done-box">
+    <h2 id="done-title">Solved!</h2>
+    <p id="done-time"></p>
+    <p id="done-note" class="small"></p>
+    <button type="button" id="done-new">New game</button>
+  </div>
+</div>
+<script src="sudoku.js"></script>
+</body>
+</html>

@@ -22,6 +22,23 @@ def test_newer_rev_refreshes_installed_game(tmp_path):
     assert (tmp_path / "old" / "index.html").read_text() == "new"
 
 
+def test_rev_refresh_drops_files_the_bundle_no_longer_ships(tmp_path):
+    from filed.arcade import ArcadeManager
+    (tmp_path / "new").mkdir()
+    (tmp_path / "new" / "game.json").write_text('{"rev": 2}')
+    (tmp_path / "new" / "index.html").write_text("new")
+    (tmp_path / "old").mkdir()
+    (tmp_path / "old" / "game.json").write_text('{"rev": 1}')
+    (tmp_path / "old" / "index.html").write_text("old")
+    (tmp_path / "old" / "stale.txt").write_text("stale")
+    (tmp_path / "old" / "demo").mkdir()
+    (tmp_path / "old" / "demo" / "index.html").write_text("stale demo")
+    ArcadeManager._refresh_game(tmp_path / "new", tmp_path / "old")
+    assert (tmp_path / "old" / "index.html").read_text() == "new"
+    assert not (tmp_path / "old" / "stale.txt").exists()
+    assert not (tmp_path / "old" / "demo").exists()
+
+
 def test_guess_autocorrect():
     from filed.arcade_draw import matches
     assert matches("IRS agent", "tax collector") and matches("an Elefant", "elephant") is False

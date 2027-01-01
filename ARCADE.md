@@ -96,7 +96,8 @@ token for every reset request.
 
 ## Duels
 
-From a scored game's page, choose another approved player and send a challenge. The shared scoreboard and `/arcade/duels` page
+From a scored game's page, choose another approved player and send a challenge (chess is excluded — its matches are created and
+settled in the chess lobby itself). The shared scoreboard and `/arcade/duels` page
 also have a challenge form and show incoming, outgoing, active and completed matches. The invited player must accept before either
 person can submit a duel result. Both players then open the same game's same board using the **Play duel** link. The game page
 relays that match's ID with its normal score reports; scores are hidden from the other player until both have finished. Filed then
@@ -120,9 +121,12 @@ Names `api`, `thumb`, `play`, `scoreboard` and `duels` are reserved and cannot b
 ## Bundled games
 
 2048 (MIT), Blocks (MIT), Snake (MIT), Minesweeper (GPL-3.0), Breakout (MIT), Paddles (MIT), Invaders (MIT), Hextris (GPL-3.0),
-Sudoku (MIT), Road Hopper (MIT), Dino (BSD-3-Clause, the Chrome offline runner), TerminalFormer 2 (by haxpenguin2) and Chess (online, see below). They are unmodified copies of the open-source projects listed in each `game.json`, except for the
+Sudoku (written by Filed, MIT), Road Hopper (MIT), Dino (BSD-3-Clause, the Chrome offline runner), TerminalFormer 2 (by haxpenguin2) and Chess (online, see below). Most are unmodified copies of the open-source projects listed in each `game.json`, except for the
 removals noted under `patches` (Minesweeper has one extra line that reports your time; TerminalFormer 2 is a JavaScript port of the
-Python game, regenerate its levels with `tools/import-terminalformer2.py`). Paddles and Sudoku have no score. Blocks and Paddles are Tetris-style and Pong-style clones, named generically on purpose.
+Python game, regenerate its levels with `tools/import-terminalformer2.py`). Paddles has no score. Sudoku is Filed's own: four
+difficulty boards (easy, medium, hard, expert) with notes, hints, undo and a timer; every puzzle is generated with a guaranteed
+unique solution, and the scoreboard ranks solve times (`low`, seconds) per board. Blocks and Paddles are Tetris-style and Pong-style
+clones, named generically on purpose.
 
 ## Online chess
 
@@ -137,8 +141,10 @@ the fifty-move rule, resignation, agreed draw or a fallen flag.
 * Limits per account: 3 open games waiting for an opponent and 10 running games. An unanswered open game disappears after 24 hours; a
   running game nobody has moved in for 14 days is called a draw.
 * The clock starts once both sides have played a move. A flag fall loses, unless the opponent has only a king (draw).
-* Abort (resign before move 2) leaves no result. Moving instead of answering a draw offer declines it.
-* Results are not part of the arcade scoreboard; the lobby has its own standings (wins, draws, losses).
+* Abort (resign before move 2) leaves no result and never scores. Moving instead of answering a draw offer declines it.
+* Finished matches feed the arcade scoreboard as cumulative match points (win 3, draw 1, loss 0), recorded server-side when the
+  match settles — the game page never reports scores, and chess is excluded from generic duels. Abandoned and expired games do not
+  score. The lobby keeps its own standings (wins, draws, losses) too.
 
 The game page talks to the server through its signed play address, so no cookie or Filed API access is needed:
 

@@ -375,12 +375,41 @@ class ArcadeScores:
                        "VALUES(?,?,?,?,?,1,?,?)",
                        (run_key, user_id, game["id"], duel["board"], float(score), int(duel["created_at"]), int(now)))
 
+    def publish_chess_match(self, db, match_id, white_id, black_id, result, now):
+        """Record one finished chess match on the cumulative match-points board (win 3, draw 1, loss nothing).
+
+        Chess settles inside its own transaction, so the caller passes its open connection; every statement joins
+        that transaction and commits with it.  A deterministic run key makes each match count exactly once per
+        player (INSERT OR IGNORE), and the stored score is the player's running total, so the board's best-per-
+        player ranking is the cumulative-points ranking."""
+        white_id, black_id = int(white_id), int(black_id)
+        if result == "1/2-1/2":
+            pairs = ((white_id, 1), (black_id, 1))
+        elif result == "1-0":
+            pairs = ((white_id, 3),)
+        elif result == "0-1":
+            pairs = ((black_id, 3),)
+        else:
+            return
+        game = self.manager.game("chess")
+        boards = self.board_ids(game) if game and game.get("score") else []
+        board = boards[0] if boards else "points"
+        self._ensure(db)
+        now = int(now)
+        for uid, points in pairs:
+            total = db.execute("SELECT COALESCE(SUM(score), 0) AS total FROM arcade_scores "
+                               "WHERE user_id=? AND game_id=? AND board=?", (uid, "chess", board)).fetchone()["total"]
+            run_key = hashlib.sha256(("chess|%d|%d" % (int(match_id), uid)).encode("utf-8")).hexdigest()[:32]
+            db.execute("INSERT OR IGNORE INTO arcade_scores(run_key,user_id,game_id,board,score,final,created_at,updated_at) "
+                       "VALUES(?,?,?,?,?,1,?,?)",
+                       (run_key, uid, "chess", board, float(total) + points, now, now))
+
     def create_duel(self, challenger_id, opponent_id, game_id, board=""):
         challenger_id, opponent_id = int(challenger_id), int(opponent_id)
         if challenger_id == opponent_id:
             raise ValueError("Choose another player for your challenge")
         game = self.manager.game(str(game_id or ""))
-        if not game or not game.get("score"):
+        if not game or not game.get("score") or game.get("chess"):
             raise ValueError("Choose a game with a scoreboard")
         board = self.normalize_board(game, board)
         if not board:
@@ -721,6 +750,8 @@ class ArcadeScores:
         else:
             choices = []
             for item in self.scored_games():
+                if item.get("chess"):
+                    continue  # chess matches are created and settled in the chess lobby, not through duels
                 for item_board in item["score"]["boards"]:
                     value = item["id"] + "|" + item_board["id"]
                     choices.append('<option value="%s">%s — %s</option>' %

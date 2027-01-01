@@ -1,5 +1,5 @@
 {
-"rev": 3,
+"rev": 4,
   "title": "Chess",
   "description": "Play chess against other people on this Filed server or against the computer, with a coach that rates your moves.",
   "entry": "index.html",
@@ -18,9 +18,21 @@
   "height": 760,
   "patches": [
     "Online play: Filed's server keeps every match, checks each move against the full rules and runs the clocks. The game page only talks to Filed through its own signed play address (game.json \"chess\": true).",
-    "Computer opponent and move coach: a small JavaScript engine (engine.js) runs in your browser; nothing is sent anywhere. The page takes its colours from your Filed theme."
+    "Computer opponent and move coach: a small JavaScript engine (engine.js) runs in your browser; nothing is sent anywhere. The page takes its colours from your Filed theme.",
+    "Server-side scoring: every finished match feeds the arcade scoreboard's cumulative match points (win 3, draw 1, loss 0). The server records it; the game page never reports scores."
   ],
   "save_data": true,
+  "score": {
+    "order": "high",
+    "unit": "points",
+    "label": "Match points",
+    "boards": [
+      {
+        "id": "points",
+        "label": "Match points"
+      }
+    ]
+  },
   "chess": true,
   "enabled": true
 }
