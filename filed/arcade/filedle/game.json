@@ -1,5 +1,5 @@
 {
-  "rev": 3,
+  "rev": 4,
   "title": "Filedle",
   "description": "Wordle with a twist: each day's word is a 5-letter word someone texted in Filed chat, picked at random from the whole chat archive.",
   "entry": "index.html",
@@ -12,7 +12,7 @@
   "order": 6,
   "height": 720,
   "patches": [
-    "The server picks each day's word from the chat transcript (falling back to a dictionary word when nobody texted a real one), judges every guess against a dictionary, and keeps the archive of past words and results. A deterministic bot plays every day's word too, and once your game is over you can compare your guesses and speed with its. The word never reaches the browser until the game is over (game.json \"filedle\": true)."
+    "The server picks each day's word from the chat transcript (falling back to a dictionary word when nobody texted a real one), judges every guess against a dictionary, and keeps the archive of past words and results. A deterministic bot plays every day's word too, and once your game is over you can compare your guesses and speed with its. Wide embeds get a desktop layout: board and keyboard on the left, your stats and the day's results beside them. The word never reaches the browser until the game is over (game.json \"filedle\": true)."
   ],
   "save_data": true,
   "filedle": true,

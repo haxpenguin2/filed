@@ -178,7 +178,8 @@
     state.over = true;
     state.word = d.word;
     state.status = d.status;
-    say(d.status === "won" ? "Solved in " + d.n + "!" : "No luck today.", d.status === "won");
+    var n = d.n || state.guesses.length;          // a reloaded finished game has no d.n
+    say(d.status === "won" ? "Solved in " + n + "!" : "No luck today.", d.status === "won");
     showReveal(d);
   }
 
@@ -346,7 +347,7 @@
   var sideReady = false;
 
   function applyLayout() {
-    var wide = window.innerWidth >= 900 && window.innerHeight >= 520;
+    var wide = window.innerWidth >= 900 && window.innerHeight >= 640;
     document.body.classList.toggle("wide", wide);
     $("side").hidden = !wide;
     if (wide) loadSide();

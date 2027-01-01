@@ -86,11 +86,12 @@ section td.r, section th.r { text-align: right; }
 body.wide #wrap { max-width: 1160px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px 36px; align-items: start; }
 body.wide header { grid-column: 1 / -1; }
 body.wide #main { min-width: 0; }
-body.wide #board { width: min(470px, 100%); }
-body.wide .tile { font-size: 30px; }
-body.wide #keyboard { width: min(560px, 100%); }
-body.wide .key { height: 54px; max-width: 52px; }
-body.wide .key.wide { max-width: 86px; }
+/* board shrinks with the embed's height so board + keyboard always fit above the fold */
+body.wide #board { width: min(470px, 100%, max(240px, calc((100vh - 375px) / 1.2))); }
+body.wide .tile { font-size: 26px; }
+body.wide #keyboard { width: min(520px, 100%); }
+body.wide .key { height: 44px; max-width: 48px; }
+body.wide .key.wide { max-width: 78px; }
 body.wide #tabs, body.wide #tab-archive, body.wide #tab-stats { display: none; }
 body.wide #side { min-width: 0; }
 
