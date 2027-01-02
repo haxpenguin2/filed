@@ -22120,7 +22120,12 @@ def chat_delete_message(relative, message_id, allowed=None):
         if message["file_id"]:
             attachment_row = db.execute("SELECT * FROM chat_files WHERE file_id=?", (message["file_id"],)).fetchone()
         if not remove_chat_line(chat_log_path_for(relative), message_id):
-            raise ValueError("Message is no longer present in the transcript")
+            # The transcript is a human-readable mirror of the authoritative
+            # SQLite store; historical divergence can leave rows whose lines
+            # are gone. Deleting such a message must still succeed, so log
+            # the gap instead of refusing the delete.
+            print("Filed chat: message %d in %s has no transcript line; "
+                  "deleting the database row anyway" % (message_id, relative), flush=True)
         try:
             db.execute("DELETE FROM chat_pins WHERE message_id=?", (message_id,))
         except sqlite3.OperationalError as pin_error:
@@ -22417,7 +22422,11 @@ def chat_handle_post(handler, parsed):
                     (body, edited_at, message_id, relative),
                 )
                 if not update_chat_line(chat_log_path_for(relative), message_id, body, edited_at):
-                    raise ValueError("Message is no longer present in the transcript")
+                    # Same tolerance as chat_delete_message: the database row
+                    # is authoritative, a missing transcript line must not
+                    # block editing the message.
+                    print("Filed chat: message %d in %s has no transcript line; "
+                          "editing the database row anyway" % (message_id, relative), flush=True)
                 # Preserve notifications already sent for the original text;
                 # newly added mentions receive a notification without pinging
                 # the same recipient again when an author edits unrelated text.
