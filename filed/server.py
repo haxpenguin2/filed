@@ -3634,20 +3634,38 @@ def _start_remote_gpu_stream(source, key, scope, quality, seek_seconds, player_i
         return None, message[:240]
 
 
+def _is_loopback_ip(address):
+    """True for 127.0.0.0/8 and ::1 — a client arriving on loopback already runs on this machine."""
+    try:
+        return ipaddress.ip_address(address).is_loopback
+    except ValueError:
+        return False
+
+
 def _remote_video_peer_ip_allowed(handler, peer_id):
-    """Only allow the configured peer's network address to redeem source URLs."""
+    """Only allow the configured peer's network address to redeem source URLs.
+
+    Loopback clients are always allowed: a tailscale serve/Funnel front end
+    terminates TLS at 127.0.0.1 and proxies to the local Filed port, so the real
+    peer arrives with a loopback client address and would otherwise never match
+    the peer hostname's resolved addresses. Reaching loopback already means the
+    request comes from this machine, and the source URL is a short-lived random
+    token handed out only through a signed cluster RPC."""
     if CLUSTER is None:
         return False
     peer = CLUSTER.peer(peer_id)
     if not peer:
         return False
+    client_ip = str(getattr(handler, "client_address", ("",))[0])
+    if _is_loopback_ip(client_ip):
+        return True
     hostname = urlsplit(peer["url"]).hostname or ""
     allowed = set()
     try:
         allowed.update(item[4][0] for item in socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM))
     except OSError:
         allowed.add(hostname)
-    return str(getattr(handler, "client_address", ("",))[0]) in allowed
+    return client_ip in allowed
 
 
 def _validate_cluster_video_source_url(source_url, sender_id):
@@ -3812,6 +3830,113 @@ def proxy_remote_video_asset(handler, snapshot, asset, key=None):
                 response.close()
             except OSError:
                 pass
+
+
+_CLUSTER_RELAY_HEADERS = {"content-type", "content-length", "content-range", "accept-ranges",
+                          "cache-control", "etag", "last-modified", "content-disposition",
+                          "x-content-type-options"}
+_FORWARDABLE_VIDEO_ASSETS = ("status", "video.mp4", "video.webm", "audio.wav")
+
+
+def _relay_cluster_response(handler, response):
+    """Copy one cluster RPC response (status, relayable headers, body) to the viewer."""
+    status = int(getattr(response, "status", response.getcode()))
+    handler.send_response(status)
+    has_length = False
+    for name, value in response.headers.items():
+        if name.lower() in _CLUSTER_RELAY_HEADERS:
+            handler.send_header(name, value)
+            if name.lower() == "content-length":
+                has_length = True
+    if not has_length:
+        handler.send_header("Connection", "close")
+        handler.close_connection = True
+    handler.end_headers()
+    if handler.command != "HEAD":
+        try:
+            while True:
+                chunk = response.read(128 * 1024)
+                if not chunk:
+                    break
+                handler.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError, OSError):
+            handler.close_connection = True
+    try:
+        response.close()
+    except OSError:
+        pass
+
+
+def _forward_stream_asset_miss(handler, key, asset, expected_scope, user_id):
+    """Ask each cluster peer whether it holds this stream job; relay the first hit.
+
+    Stream jobs live in per-node memory while the front tunnel balances a viewer's
+    polls across every connector, so a poll can land on a node that never created
+    the job. Instead of 404-ing, forward the miss over the signed cluster RPC and
+    relay whichever peer answers. Returns True once a peer's response has been
+    relayed; False when every peer 404'd or was unreachable, so the caller 404s.
+    """
+    if CLUSTER is None or asset not in _FORWARDABLE_VIDEO_ASSETS:
+        return False
+    body = json.dumps({"asset": asset, "scope": expected_scope,
+                       "user_id": user_id if isinstance(user_id, int) else None},
+                      separators=(",", ":")).encode("utf-8")
+    range_header = str(handler.headers.get("Range", ""))
+    path = filed_cluster.VIDEO_API_PREFIX + key + "/forward"
+    for peer in list(CLUSTER.config.get("peers", [])):
+        peer_id = str(peer.get("id", ""))
+        if not peer_id:
+            continue
+        try:
+            response = _cluster_video_call(peer_id, path, "POST", body, range_header=range_header, timeout=60)
+        except urllib_error.HTTPError as exc:
+            response = exc
+        except (OSError, urllib_error.URLError, TimeoutError, http.client.HTTPException, ValueError):
+            continue
+        try:
+            status = int(getattr(response, "status", response.getcode()))
+        except (TypeError, ValueError):
+            try:
+                response.close()
+            except OSError:
+                pass
+            continue
+        if status in (400, 404):
+            # 404: that peer does not hold the job. 400: protocol error — ask
+            # the next peer rather than surfacing it to the viewer.
+            try:
+                response.close()
+            except OSError:
+                pass
+            continue
+        _relay_cluster_response(handler, response)
+        return True
+    return False
+
+
+def _handle_cluster_video_forward(handler, key, body):
+    """Answer a peer's forward-on-miss RPC by serving the job locally (never re-forward)."""
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid forward request") from exc
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid forward request")
+    asset = str(payload.get("asset", ""))
+    if asset not in _FORWARDABLE_VIDEO_ASSETS:
+        raise ValueError("Invalid forwarded asset")
+    scope = str(payload.get("scope", ""))
+    user_id = payload.get("user_id")
+    if scope == "user":
+        if not isinstance(user_id, int):
+            raise ValueError("Forwarded user stream is missing its user")
+    elif scope == "admin" or scope == "chat:":
+        user_id = None
+    elif scope.startswith("ticket:") and re.fullmatch(r"ticket:[A-Za-z0-9_-]{1,128}", scope):
+        pass
+    else:
+        raise ValueError("Invalid forwarded scope")
+    serve_stream_asset(handler, key, asset, scope, user_id, allow_forward=False)
 
 
 def _create_cluster_video_stream(source_url, scope, quality, seek_seconds, player_id, sender_id):
@@ -4509,7 +4634,7 @@ def _serve_live_stream(handler, key, snapshot):
         stream.close()
 
 
-def serve_stream_asset(handler, key, asset, expected_scope, user_id=None):
+def serve_stream_asset(handler, key, asset, expected_scope, user_id=None, allow_forward=True):
     if not re.fullmatch(r"[a-f0-9]{32}", key or ""):
         handler.send_bytes(b"Not found", "text/plain; charset=utf-8", status=404)
         return
@@ -4518,6 +4643,12 @@ def serve_stream_asset(handler, key, asset, expected_scope, user_id=None):
         if job:
             job["last_activity_at"] = time.time()
         snapshot = dict(job) if job else None
+    if snapshot is None and allow_forward:
+        # Split-brain guard: stream jobs live in per-node memory, but the front
+        # tunnel balances a viewer's polls across every connector. When this node
+        # never created the job, ask the cluster peers before returning 404.
+        if _forward_stream_asset_miss(handler, key, asset, expected_scope, user_id):
+            return
     scope_ok = bool(snapshot and (snapshot.get("scope") == expected_scope if not expected_scope.endswith(":")
                                   else str(snapshot.get("scope", "")).startswith(expected_scope)))
     if not scope_ok:
@@ -4718,6 +4849,24 @@ class MultipartFieldBuffer:
         if len(self.data) + len(chunk) > self.limit:
             raise ValueError("Form field is too large")
         self.data.extend(chunk)
+
+
+def upload_staging_dir():
+    """Directory for staged multipart upload temp files, kept outside every synced tree.
+
+    Staging inside the public file tree (or any synced scope) makes the sync daemon
+    scan the still-growing ``.nasdrive-upload-*`` files and ferry them to the peer.
+    That both floods the sync endpoint with signature-mismatched POSTs and can stall
+    the upload itself. A sibling of ROOT lives on the same filesystem — so
+    ``commit_uploaded_file`` can still hard-link into place — while sitting outside
+    the files/chat/site sync scopes, so sync never scans it. Returns None (and the
+    caller falls back to the previous in-tree location) when it cannot be made."""
+    try:
+        staging = (Path(ROOT).parent / ".filed-uploads").resolve()
+        staging.mkdir(mode=0o700, parents=True, exist_ok=True)
+        return staging
+    except OSError:
+        return None
 
 
 def close_uploaded_files(files):
@@ -10261,26 +10410,28 @@ class Handler(BaseHTTPRequestHandler):
         request_path = urlsplit(self.path).path
         if request_path == "/api/meme-images/upload" and content_length > MAX_MEME_IMAGE_BYTES + 128 * 1024:
             raise ValueError("Meme images must be 64 MiB or smaller")
-        if request_path.startswith("/admin/ticket"):
-            temp_dir = TICKETS_ROOT
-        elif request_path == "/chat/emoji-upload":
-            temp_dir = CHAT_EMOJI_ROOT
-        elif request_path == "/chat/upload":
-            temp_dir = CHAT_PUBLIC_UPLOAD_ROOT
-        elif request_path == "/chat/avatar-upload":
-            temp_dir = CHAT_AVATAR_ROOT
-        elif request_path == "/account/wallpaper":
-            temp_dir = CHAT_WALLPAPER_ROOT
-        elif request_path == "/account/sona":
-            temp_dir = CHAT_SONA_ROOT
-        elif request_path == "/admin/chat/roles/image":
-            temp_dir = CHAT_ROLE_IMAGE_ROOT
-        elif request_path == "/admin/site-icons":
-            temp_dir = SITE_ROOT
-        elif request_path == "/api/meme-images/upload":
-            temp_dir = MEME_IMAGES_ROOT or ROOT
-        else:
-            temp_dir = ROOT
+        temp_dir = upload_staging_dir()
+        if temp_dir is None:
+            if request_path.startswith("/admin/ticket"):
+                temp_dir = TICKETS_ROOT
+            elif request_path == "/chat/emoji-upload":
+                temp_dir = CHAT_EMOJI_ROOT
+            elif request_path == "/chat/upload":
+                temp_dir = CHAT_PUBLIC_UPLOAD_ROOT
+            elif request_path == "/chat/avatar-upload":
+                temp_dir = CHAT_AVATAR_ROOT
+            elif request_path == "/account/wallpaper":
+                temp_dir = CHAT_WALLPAPER_ROOT
+            elif request_path == "/account/sona":
+                temp_dir = CHAT_SONA_ROOT
+            elif request_path == "/admin/chat/roles/image":
+                temp_dir = CHAT_ROLE_IMAGE_ROOT
+            elif request_path == "/admin/site-icons":
+                temp_dir = SITE_ROOT
+            elif request_path == "/api/meme-images/upload":
+                temp_dir = MEME_IMAGES_ROOT or ROOT
+            else:
+                temp_dir = ROOT
         reader = MultipartBodyReader(self.rfile, content_length, boundary)
         fields = {}
         files = []
@@ -13372,7 +13523,8 @@ class Handler(BaseHTTPRequestHandler):
             serve_sync(self, parsed.path, parsed.query, "POST")
             return
         worker_cancel_match = re.fullmatch(re.escape(filed_cluster.VIDEO_API_PREFIX) + r"([a-f0-9]{32})/cancel", parsed.path)
-        if parsed.path == filed_cluster.VIDEO_START_PATH or worker_cancel_match:
+        video_forward_match = re.fullmatch(re.escape(filed_cluster.VIDEO_API_PREFIX) + r"([a-f0-9]{32})/forward", parsed.path)
+        if parsed.path == filed_cluster.VIDEO_START_PATH or worker_cancel_match or video_forward_match:
             if CLUSTER is None or parsed.query:
                 self.send_bytes(b"Cluster disabled or invalid request", "text/plain; charset=utf-8", status=404)
                 return
@@ -13399,6 +13551,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_bytes(json.dumps(result, separators=(",", ":")).encode("utf-8"),
                                     "application/json; charset=utf-8", status=200,
                                     headers=[("Cache-Control", "no-store")])
+                    return
+                if video_forward_match:
+                    # Split-brain guard: a peer never created this stream job and
+                    # is asking whether we hold it. Serve locally (no re-forward).
+                    _handle_cluster_video_forward(self, video_forward_match.group(1), body)
                     return
                 remote_key = worker_cancel_match.group(1)
                 with STREAM_LOCK:

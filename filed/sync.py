@@ -175,10 +175,11 @@ class SyncManager:
         self.threads = []
         self.replay = {}
         self.local = {scope: {} for scope in self.scopes}
+        self.local_dirs = {scope: [] for scope in self.scopes}
         self.tombstones = {scope: {} for scope in self.scopes}
         self.peers = {}
         for peer in config["peers"]:
-            self.peers[peer["id"]] = {"url": peer["url"], "manifest": {}, "tombstones": {},
+            self.peers[peer["id"]] = {"url": peer["url"], "manifest": {}, "dirs": [], "tombstones": {},
                                       "last_contact": 0.0, "failures": 0, "chat_sha": ""}
         self.promoted = False
         self.last_error = ""
@@ -211,7 +212,15 @@ class SyncManager:
         try:
             manifests = json.loads((self.state_dir / "manifests.json").read_text(encoding="utf-8"))
             for scope in self.scopes:
-                self.local[scope] = {str(k): [int(v[0]), int(v[1])] for k, v in manifests.get(scope, {}).items()}
+                entry = manifests.get(scope, {})
+                if isinstance(entry.get("files"), dict):
+                    # Current layout: {"files": {rel: [size, mtime]}, "dirs": [rel, ...]}
+                    self.local[scope] = {str(k): [int(v[0]), int(v[1])] for k, v in entry["files"].items()}
+                    self.local_dirs[scope] = [str(d) for d in entry.get("dirs", [])]
+                else:
+                    # Legacy layout: a bare {rel: [size, mtime]} mapping.
+                    self.local[scope] = {str(k): [int(v[0]), int(v[1])] for k, v in entry.items()}
+                    self.local_dirs[scope] = []
         except (OSError, ValueError, KeyError, TypeError):
             pass
 
@@ -227,7 +236,8 @@ class SyncManager:
         # The last-seen manifests let a restarted node tombstone files it lost
         # while it was down; without them the first scan sees an empty history.
         tmp = self.state_dir / "manifests.json.tmp"
-        tmp.write_text(json.dumps({scope: self.local[scope] for scope in self.scopes}),
+        tmp.write_text(json.dumps({scope: {"files": self.local[scope], "dirs": self.local_dirs[scope]}
+                                   for scope in self.scopes}),
                        encoding="utf-8")
         os.replace(tmp, self.state_dir / "manifests.json")
 
@@ -336,6 +346,23 @@ class SyncManager:
                 break
         return manifest
 
+    def _scan_dirs(self, scope):
+        """Relative paths of every directory under the scope root.
+
+        Empty folders carry no files, so the file manifest never sees them;
+        a peer listing them lets each node mkdir the others. Creation only:
+        a missing directory is never deleted locally, so a folder created on
+        one node can never race a delete on the other."""
+        root = self._scope_root(scope)
+        dirs = []
+        for path in root.rglob("*"):
+            if not path.is_dir():
+                continue
+            dirs.append(path.relative_to(root).as_posix())
+            if len(dirs) >= MAX_MANIFEST_ENTRIES:
+                break
+        return dirs
+
     def _record_deletions(self, scope, manifest):
         """Files that vanished since the last scan become tombstones.
 
@@ -387,9 +414,11 @@ class SyncManager:
         if path == SYNC_PREFIX + "manifest":
             scope = self._scope_param(query)
             manifest = self._scan(scope)
+            dirs = self._scan_dirs(scope)
             with self.lock:
                 self.local[scope] = manifest
-            return 200, "application/json", json.dumps({"files": manifest}).encode("utf-8")
+                self.local_dirs[scope] = dirs
+            return 200, "application/json", json.dumps({"files": manifest, "dirs": dirs}).encode("utf-8")
         if path == SYNC_PREFIX + "tombstones":
             scope = self._scope_param(query)
             return 200, "application/json", json.dumps(self.tombstones[scope]).encode("utf-8")
@@ -688,12 +717,33 @@ class SyncManager:
         for scope in self.scopes:
             self._record_deletions(scope, self._scan(scope))
             raw = self._fetch(peer_id, SYNC_PREFIX + "manifest?scope=" + scope)
-            peer_manifest = json.loads(raw.decode("utf-8")).get("files", {})
+            peer_payload = json.loads(raw.decode("utf-8"))
+            peer_manifest = peer_payload.get("files", {})
+            # Older peers do not send a directory list; treat it as empty.
+            peer_dirs = [str(d) for d in peer_payload.get("dirs", [])]
             peer_tombstones = json.loads(self._fetch(peer_id, SYNC_PREFIX + "tombstones?scope=" + scope).decode("utf-8"))
             peer["manifest"] = peer_manifest
+            peer["dirs"] = peer_dirs
             peer["tombstones"] = {str(k): int(v) for k, v in peer_tombstones.items()}
             local_manifest = self.local[scope]
             my_tombstones = self.tombstones[scope]
+            # Empty folders: create any directory the peer has that we lack.
+            # Creation only — never delete a local directory the peer's list
+            # lacks, so a folder born on one node can never race a delete on
+            # the other and vanish under the user.
+            root = self._scope_root(scope)
+            local_dirs = set(self.local_dirs[scope])
+            for rel in peer_dirs:
+                try:
+                    rel = self._safe_rel(rel)
+                except SyncConfigError:
+                    continue
+                if rel in local_dirs:
+                    continue
+                try:
+                    (root / rel).mkdir(parents=True, exist_ok=True)
+                except OSError as exc:
+                    self.last_error = "mkdir %s: %s" % (rel, exc)
             downloads, uploads, deletes = [], [], []
             for rel, meta in peer_manifest.items():
                 try:
@@ -745,6 +795,7 @@ class SyncManager:
             except SyncConfigError:
                 pass
             self.local[scope] = self._scan(scope)
+            self.local_dirs[scope] = self._scan_dirs(scope)
         self._save_state()
         peer["last_contact"] = self.clock()
         peer["failures"] = 0
